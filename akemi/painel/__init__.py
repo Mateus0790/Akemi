@@ -77,6 +77,10 @@ FEATURES: tuple[Feature, ...] = (
             "Sabe quando é você no microfone e quando é outra pessoa.", live=False),
     Feature("oficina_enabled", "Oficina",
             "Muda o próprio código e abre um PR para você revisar.", live=False),
+    Feature("bug_report_enabled", "Reportar bugs (opcional)",
+            "Quando algo quebra, monta um relatório técnico limpo (sem conversa, memória "
+            "ou chaves) e mostra para você aprovar, editar ou descartar antes de virar "
+            "issue no repositório original. Nada sai sem você aprovar.", live=True),
     Feature("obs_enabled", "Clipes no OBS", "Salva clipes quando você pede (\"clipa isso\").", live=False),
     Feature("secretaria_enabled", "Secretária nos chats",
             "Responde quem te manda mensagem (WhatsApp, Telegram, Discord, Teams) quando você está "

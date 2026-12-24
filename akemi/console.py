@@ -26,6 +26,10 @@ Comandos:
     /voz                      reconhecimento da sua voz: cadastro, limites, quem ela ouviu
     /pr <pedido>              ela muda o próprio código e abre um PR (OFICINA_ENABLED)
     /prs                      os PRs que ela abriu ou tentou abrir
+    /bug [descrição]          preview de reporte de bug (opcional, desligado por padrão)
+    /bug_editar <contexto>    troca o contexto técnico do preview
+    /bug_enviar [forcar]      aprova o preview e envia/gera o link da issue
+    /bug_descartar            descarta o preview (nada sai da máquina)
     /evolucao                 o que ela mudou em si (e o que está pendente)
     /evoluir                  pede para ela revisar as conversas agora
     /memoria                  quanto ela lembra (lembranças, resumos, fatos)
@@ -172,6 +176,35 @@ async def run(
                 else:
                     print("  (trabalhando... isso leva uns minutos; ela avisa quando terminar)")
                     akemi._tasks.append(asyncio.create_task(akemi.open_pr(line[4:])))
+            elif line == "/bug" or line.startswith("/bug ") or line.startswith("/bug_"):
+                from akemi.bug_report import BugReportError
+
+                try:
+                    if line == "/bug" or line.startswith("/bug "):
+                        report = akemi.prepare_bug_report(line[4:].strip())
+                        print(report.preview())
+                        notice = akemi.bug_reporter.duplicate_notice(report)
+                        if notice:
+                            print(f"  ({notice})")
+                    elif line.startswith("/bug_editar"):
+                        context = line[len("/bug_editar"):].strip()
+                        if not context:
+                            print("  uso: /bug_editar <contexto técnico>")
+                        else:
+                            print(akemi.edit_pending_bug_report(context).preview())
+                    elif line.startswith("/bug_enviar"):
+                        force = "forcar" in line or "forçar" in line
+                        result = await akemi.approve_pending_bug_report(force=force)
+                        print("  " + result.describe().replace("\n", "\n  "))
+                        if result.status == "link":
+                            print("  Texto copiável:\n" + result.copyable)
+                    elif line == "/bug_descartar":
+                        print("  " + akemi.discard_pending_bug_report().describe())
+                    else:
+                        print("  uso: /bug [descrição] · /bug_editar <contexto> · "
+                              "/bug_enviar [forcar] · /bug_descartar")
+                except (BugReportError, ValueError) as exc:
+                    print(f"  ({exc})")
             elif line == "/voz":
                 vid = akemi.senses.voice_id
                 if vid is not None:
