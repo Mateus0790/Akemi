@@ -83,7 +83,10 @@ _PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     # E-mail, CPF, cartão e telefone brasileiro com DDD
     (re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"), REDACTED),
     (re.compile(r"\b\d{3}\.\d{3}\.\d{3}-\d{2}\b"), REDACTED),
-    (re.compile(r"\b(?:\d[ \-]?){15}\d\b"), REDACTED),
+    # Cartão de 15 (Amex) ou 16 dígitos, com ou sem separadores.
+    (re.compile(r"(?<!\d)(?:\d[ \-]?){14,15}\d(?!\d)"), REDACTED),
+    # CPF compacto, sem pontuação: 11 dígitos seguidos.
+    (re.compile(r"(?<!\d)\d{11}(?!\d)"), REDACTED),
     (re.compile(r"(?<!\d)(?:\+55[ \-]?)?\(?\d{2}\)?[ \-]?9\d{4}[ \-]?\d{4}(?!\d)"), REDACTED),
     # Caminhos com nome de usuário (Windows, Linux, macOS)
     (re.compile(r"(?i)([A-Z]:\\Users\\)[^\\/\s]+"), r"\1<usuário>"),
@@ -259,9 +262,17 @@ class BugReporter:
         tmp.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
         tmp.replace(path)
 
+    def _record_best_effort(self, report: BugReport, status: str, url: str = "") -> None:
+        try:
+            self._record(report, status, url)
+        except OSError as exc:
+            logger.warning("bug report registry write failed", error=str(exc))
+
     def already_reported(self, signature: str) -> dict[str, Any] | None:
         entry = self.registry().get(signature)
-        if isinstance(entry, dict) and entry.get("status") in ("enviado", "link"):
+        # Só "enviado" conta: link pré-preenchido pode nunca ser aberto,
+        # então ele continua repetível em vez de bloquear como duplicado.
+        if isinstance(entry, dict) and entry.get("status") == "enviado":
             return entry
         return None
 
@@ -379,11 +390,14 @@ class BugReporter:
 
         if not self._token:
             url = self.prefilled_url(report)
-            self._record(report, "link", url)
+            self._record_best_effort(report, "link", url)
             return SendResult("link", url=url, copyable=report.copyable_text())
 
         url = await self._create_issue(report)
-        self._record(report, "enviado", url)
+        # A issue já existe no GitHub: falhar ao gravar o registro local
+        # (disco cheio, sem permissão) não pode virar erro que convida a
+        # reenviar e duplicar a issue.
+        self._record_best_effort(report, "enviado", url)
         logger.info("bug report sent", repo=self.repo, signature=report.signature)
         return SendResult("enviado", url=url, copyable=report.copyable_text())
 

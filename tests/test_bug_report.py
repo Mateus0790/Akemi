@@ -140,17 +140,95 @@ async def test_texto_editado_passa_pela_limpeza_de_novo(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_anti_duplicata_avisa_e_forcar_reenvia(tmp_path):
+async def test_link_nao_conta_como_reportado(tmp_path):
+    # Review do Codex no PR #42: link pré-preenchido pode nunca ser aberto,
+    # então não pode bloquear o mesmo bug como duplicado.
     reporter = BugReporter(enabled=True, data_dir=tmp_path)
     first = reporter.prepare(error=_boom("mesmo erro 123"))
     assert (await reporter.approve_and_send(first, approved=True)).status == "link"
+
+    second = reporter.prepare(error=_boom("mesmo erro 987"))
+    assert second.signature == first.signature
+    assert reporter.duplicate_notice(second) == ""
+    assert (await reporter.approve_and_send(second, approved=True)).status == "link"
+
+
+@pytest.mark.asyncio
+async def test_anti_duplicata_depois_de_enviado_e_forcar_reenvia(tmp_path):
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(201, json={"html_url": "https://github.com/x/y/issues/1"})
+
+    reporter = BugReporter(
+        enabled=True,
+        data_dir=tmp_path,
+        token="token-do-usuario-xyz",
+        http=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+    first = reporter.prepare(error=_boom("mesmo erro 123"))
+    assert (await reporter.approve_and_send(first, approved=True)).status == "enviado"
 
     # Mesmo bug (número diferente na mensagem) = mesma assinatura.
     second = reporter.prepare(error=_boom("mesmo erro 987"))
     assert second.signature == first.signature
     assert "já foi reportado" in reporter.duplicate_notice(second)
     assert (await reporter.approve_and_send(second, approved=True)).status == "duplicado"
-    assert (await reporter.approve_and_send(second, approved=True, force=True)).status == "link"
+    assert (await reporter.approve_and_send(second, approved=True, force=True)).status == "enviado"
+    assert len(calls) == 2
+
+
+def test_sanitize_remove_cpf_compacto_e_cartao_15_digitos():
+    clean = sanitize("cpf 12345678909 amex 378282246310005 visa 4111 1111 1111 1111 fim")
+    assert "12345678909" not in clean
+    assert "378282246310005" not in clean
+    assert "4111" not in clean
+
+
+@pytest.mark.asyncio
+async def test_falha_ao_registrar_nao_desfaz_envio(tmp_path, monkeypatch):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(201, json={"html_url": "https://github.com/x/y/issues/7"})
+
+    reporter = BugReporter(
+        enabled=True,
+        data_dir=tmp_path,
+        token="token-do-usuario-xyz",
+        http=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    def boom(*args, **kwargs):
+        raise OSError("disco cheio")
+
+    monkeypatch.setattr(reporter, "_record", boom)
+    report = reporter.prepare(error=_boom("enviou mas nao registrou"))
+    result = await reporter.approve_and_send(report, approved=True)
+    assert result.status == "enviado"
+    assert result.url.endswith("/issues/7")
+
+
+@pytest.mark.asyncio
+async def test_enviar_exige_preview_visto(tmp_path):
+    akemi = _akemi(tmp_path, bug_report_enabled=True)
+    akemi.note_bug(_boom("quebrou sozinho"), context="console")
+    assert akemi.pending_bug_report is not None
+    with pytest.raises(ValueError, match="preview"):
+        await akemi.approve_pending_bug_report()
+    akemi.prepare_bug_report()  # agora a pessoa viu
+    result = await akemi.approve_pending_bug_report()
+    assert result.status == "link"
+    assert akemi.pending_bug_report is None
+
+
+@pytest.mark.asyncio
+async def test_descricao_do_bug_e_erro_novo(tmp_path):
+    akemi = _akemi(tmp_path, bug_report_enabled=True)
+    akemi.note_bug(_boom("erro antigo guardado"), context="console")
+    akemi.discard_pending_bug_report()
+    report = akemi.prepare_bug_report("o avatar sumiu ao abrir")
+    assert "avatar sumiu" in report.title + report.body
+    assert "erro antigo guardado" not in report.title + report.body
 
 
 def test_autoalteracao_marcada_com_diff_sanitizado(tmp_path):

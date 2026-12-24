@@ -389,3 +389,43 @@ async def test_guest_voice_from_body_is_public(core):
     assert all(e.trust == Trust.PUBLIC for e in seen)
     assert [e.payload["quem"] for e in seen] == ["outro", "outro"]
     assert not core.akemi.mind.history  # nada virou conversa do dono
+
+
+@pytest.mark.asyncio
+async def test_body_controls_bug_report_on_server(core):
+    # Review do Codex no PR #42: instalação servidor+corpo também precisa
+    # preview/editar/enviar/descartar, com preview antes de enviar.
+    core.akemi.bug_reporter.enabled = True
+    try:
+        raise RuntimeError("quebrou no servidor")
+    except RuntimeError as exc:
+        core.akemi.note_bug(exc, context="servidor")
+    tts = RecordingTTS()
+    body = Body(Settings(_env_file=None, akemi_token=TOKEN, body_name="notebook"), core.url, TOKEN, tts)
+    await body.start()
+    link = asyncio.create_task(body.connect_forever())
+    try:
+        await asyncio.wait_for(body.connected.wait(), 3)
+        replies = []
+        orig = body.handle
+
+        async def spy(msg):
+            if msg["type"] == "bug_report":
+                replies.append(msg["texto"])
+            await orig(msg)
+
+        body.handle = spy
+        await body.send("bug_report", acao="enviar")
+        await until(lambda: replies)
+        assert "preview" in replies[0]  # sem ver, não envia
+        await body.send("bug_report", acao="preview")
+        await until(lambda: len(replies) == 2)
+        assert "quebrou no servidor" in replies[1]
+        await body.send("bug_report", acao="enviar")
+        await until(lambda: len(replies) == 3)
+        assert "issues/new" in replies[2]  # sem token: link, nada enviado
+        assert core.akemi.pending_bug_report is None
+    finally:
+        link.cancel()
+        await asyncio.gather(link, return_exceptions=True)
+        await body.stop()

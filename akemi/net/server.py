@@ -135,6 +135,8 @@ class AkemiServer:
             await self.link.send("paused", paused=akemi.pause.paused)
         elif kind == "evolucao":
             await self.link.send("evolucao", texto=await self._evolution(msg))
+        elif kind == "bug_report":
+            await self.link.send("bug_report", texto=await self._bug_report(msg))
         else:
             logger.warning("unknown message from body", type=kind)
 
@@ -156,6 +158,37 @@ class AkemiServer:
                 return "informe o número da proposta"
             return akemi.decide_evolution(action, pid).describe()
         except (EvolutionError, ValueError) as exc:
+            return f"Não deu: {exc}"
+
+    async def _bug_report(self, msg: dict) -> str:
+        """Controles do reporte opcional de bugs, vindos do corpo autenticado.
+
+        Mesma regra do console local: preview antes de enviar, nada sai
+        sem aprovação. O corpo só recebe texto para mostrar.
+        """
+        from akemi.bug_report import BugReportError
+
+        action, akemi = msg.get("acao"), self.akemi
+        if action not in proto.BUG_REPORT_ACTIONS:
+            return "ação inválida"
+        text = str(msg.get("texto") or "").strip()
+        try:
+            if action == "preview":
+                report = akemi.prepare_bug_report(text)
+                notice = akemi.bug_reporter.duplicate_notice(report)
+                return report.preview() + (f"\n({notice})" if notice else "")
+            if action == "editar":
+                if not text:
+                    return "uso: /bug_editar <contexto técnico>"
+                return akemi.edit_pending_bug_report(text).preview()
+            if action == "enviar":
+                result = await akemi.approve_pending_bug_report(force=bool(msg.get("forcar")))
+                out = result.describe()
+                if result.status == "link":
+                    out += "\nTexto copiável:\n" + result.copyable
+                return out
+            return akemi.discard_pending_bug_report().describe()
+        except (BugReportError, ValueError) as exc:
             return f"Não deu: {exc}"
 
     # ---------------------------------------------------------- websocket

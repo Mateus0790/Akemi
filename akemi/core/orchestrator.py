@@ -315,6 +315,7 @@ class Akemi:
         )
         self.pending_bug_report: BugReport | None = None
         self._pending_bug_source: dict | None = None
+        self._pending_bug_previewed = False
         self._last_bug: dict | None = None
         # Só o modo local é "corpo" do próprio núcleo; o servidor anuncia o corpo remoto.
         self.local_body = True
@@ -732,6 +733,9 @@ class Akemi:
         report = self.bug_reporter.prepare(**self._last_bug)
         self.pending_bug_report = report
         self._pending_bug_source = dict(self._last_bug)
+        # Montado sozinho, ainda não mostrado: /bug_enviar não pode pular
+        # o preview. Só prepare/edit (que exibem) marcam como visto.
+        self._pending_bug_previewed = False
         if not self.pause.paused:
             self.bus.publish(Event(
                 "speech.say",
@@ -743,20 +747,24 @@ class Akemi:
         return report
 
     def prepare_bug_report(self, description: str = "") -> BugReport:
-        """Preview do último erro (ou da descrição dada). Não envia nada."""
-        if self.pending_bug_report is not None and not description.strip():
+        """Preview do último erro (ou da descrição dada). Não envia nada.
+
+        Descrição explícita é um erro novo relatado pela pessoa, nunca só
+        contexto do erro antigo guardado.
+        """
+        if description.strip():
+            source = {"error": description.strip(), "context": "relatado pelo dono"}
+        elif self.pending_bug_report is not None:
+            self._pending_bug_previewed = True
             return self.pending_bug_report
-        if self._last_bug is not None:
+        elif self._last_bug is not None:
             source = dict(self._last_bug)
-            if description.strip():
-                source["context"] = description.strip()
-        elif description.strip():
-            source = {"error": description.strip(), "context": "relatado pelo dono no console"}
         else:
             raise ValueError("nenhum erro recente para reportar; descreva com /bug <o que quebrou>")
         report = self.bug_reporter.prepare(**source)
         self.pending_bug_report = report
         self._pending_bug_source = source
+        self._pending_bug_previewed = True
         return report
 
     def edit_pending_bug_report(self, context: str) -> BugReport:
@@ -768,18 +776,25 @@ class Akemi:
         report = self.bug_reporter.prepare(**source)
         self.pending_bug_report = report
         self._pending_bug_source = source
+        self._pending_bug_previewed = True
         return report
 
     async def approve_pending_bug_report(self, *, force: bool = False) -> SendResult:
         """A pessoa viu o preview e aprovou: envia ou gera o link."""
         if self.pending_bug_report is None:
             raise ValueError("nenhum reporte esperando aprovação; comece com /bug")
+        if not self._pending_bug_previewed:
+            raise ValueError(
+                "veja o preview com /bug antes de enviar: nada sai sem você "
+                "conferir o título e o texto exatos"
+            )
         result = await self.bug_reporter.approve_and_send(
             self.pending_bug_report, approved=True, force=force
         )
         if result.status in ("enviado", "link"):
             self.pending_bug_report = None
             self._pending_bug_source = None
+            self._pending_bug_previewed = False
         return result
 
     def discard_pending_bug_report(self) -> SendResult:
@@ -788,6 +803,7 @@ class Akemi:
         result = self.bug_reporter.discard(self.pending_bug_report)
         self.pending_bug_report = None
         self._pending_bug_source = None
+        self._pending_bug_previewed = False
         return result
 
     # ------------------------------------------------------------ autocura
@@ -1001,6 +1017,7 @@ class Akemi:
             if not value:  # desligou: preview pendente morre junto
                 self.pending_bug_report = None
                 self._pending_bug_source = None
+                self._pending_bug_previewed = False
         elif key == "vida_absence_hours":
             self.vida.absence_s = float(value) * 3600
         elif key == "min_seconds_between_unprompted_speech":

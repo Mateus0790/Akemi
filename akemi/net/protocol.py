@@ -13,6 +13,9 @@ Corpo → núcleo
     ``pause`` / ``resume`` {}                 liga/desliga a autonomia
     ``evolucao``       {acao, id}             lista (``listar``), ``evoluir``, ou
                                               ``aprovar``/``rejeitar``/``desfazer`` #id
+    ``bug_report``     {acao, texto, forcar}  ``preview``/``editar``/``enviar``/
+                                              ``descartar`` do reporte opcional
+                                              de bugs (só corpo autenticado)
 
 Núcleo → corpo
     ``welcome``        {paused, owner}        autenticado
@@ -23,6 +26,7 @@ Núcleo → corpo
                                               checou o dono e o "sim"; o corpo só
                                               aceita as de ``PC_ACTIONS``)
     ``evolucao``       {texto}                resposta a um ``evolucao`` do corpo
+    ``bug_report``     {texto}                resposta a um ``bug_report`` do corpo
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ MAX_TEXT = 4000
 AMBIENT_KINDS = {"screen", "audio"}
 SENSES = ("voz", "microfone", "tela", "audio_pc", "acoes", "chamada")
 EVOLUTION_ACTIONS = {"listar", "evoluir", "aprovar", "rejeitar", "desfazer"}
+BUG_REPORT_ACTIONS = {"preview", "editar", "enviar", "descartar"}
 
 # Códigos de fechamento (4000–4999 são livres para a aplicação).
 CLOSE_UNAUTHORIZED = 4401
