@@ -14,6 +14,7 @@ No terminal do corpo:
     /evolucao           mostra o que ela mudou em si (e o que está pendente)
     /evoluir            pede para ela revisar as conversas agora
     /aprovar N | /rejeitar N | /desfazer N
+    /bug [descrição] | /bug_editar <texto> | /bug_enviar [forcar] | /bug_descartar
     /sair
 
 Ao conectar, o corpo se apresenta (BODY_NAME, ou o nome do PC) com os
@@ -234,7 +235,7 @@ class Body:
                 mirror.mirror = bool(msg.get("on"))
             elif msg.get("on"):
                 logger.warning("call mode needs CALL_OUTPUT_DEVICE on the body")
-        elif kind == "evolucao":
+        elif kind in ("evolucao", "bug_report"):
             print(f"\n{msg.get('texto', '')}")
         elif kind in ("welcome", "paused"):
             if msg.get("paused"):
@@ -378,6 +379,18 @@ async def console(body: Body) -> None:
                 print(f"  uso: {cmd} <número>")
                 continue
             await body.send("evolucao", acao=cmd[1:], id=int(arg.strip().lstrip("#")))
+        elif line == "/bug" or line.startswith("/bug ") or line.startswith("/bug_"):
+            if line == "/bug" or line.startswith("/bug "):
+                await body.send("bug_report", acao="preview", texto=line[4:].strip())
+            elif line.startswith("/bug_editar"):
+                await body.send("bug_report", acao="editar", texto=line[len("/bug_editar"):].strip())
+            elif line.startswith("/bug_enviar"):
+                await body.send("bug_report", acao="enviar", forcar=("forcar" in line or "forçar" in line))
+            elif line == "/bug_descartar":
+                await body.send("bug_report", acao="descartar")
+            else:
+                print("  uso: /bug [descrição] · /bug_editar <texto> · "
+                      "/bug_enviar [forcar] · /bug_descartar")
         elif line == "/pausar":
             await body.send("pause")
         elif line == "/voltar":
