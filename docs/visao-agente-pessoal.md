@@ -66,13 +66,59 @@ Compromissos que nascem disso:
 
 ---
 
+## Inspirações e ambição de plataforma — 24/12/2026
+
+O Mateus compartilhou as inspirações e a ambição de longo prazo, nas
+palavras dele: **"Minhas inspirações pra Akemi, é o auge da tecnologia,
+como Jarvis, Capri. Pra mim o auge dela vai ser quando robôs de ia poder
+rodar ela, mas por enquanto a tecnologia atual está travada em software como
+óculos ou até seu Tamagotchi de ia da meta, mas isso é bom por que dá pra
+expandir onde a Akemi vai poder rodar, meu maior objetivo também é expandir
+os locais que ela funciona, até em esp32 ou óculos , ou até VR"**.
+
+O que isso fixa na visão:
+
+- **Jarvis como inspiração de presença:** uma inteligência que conhece o
+  dono, percebe o ambiente, age nele com permissão e está disponível onde o
+  dono estiver — não um app que se abre, uma presença que acompanha.
+- **Capri como inspiração de corpo e convivência:** companheira de desktop
+  feita por fãs que senta nas janelas, fala, entra nas chamadas, joga junto
+  e vira o corpo do agente de código enquanto ele trabalha. A Akemi já
+  absorveu as ideias que combinam com ela — avatar de desktop, Modo Casca,
+  vigia de tela, rotinas de voz, modo chamada — **reescritas do zero, com
+  visual próprio e sem copiar código, arte, som ou texto do Capri**, como
+  registrado em `docs/CAPRI.md` do repo (o Capri é PolyForm Noncommercial;
+  a Akemi é Apache 2.0 — ideia se inspira, licença não se mistura). É a
+  prova viva da tese de corpos: a mesma Akemi já foi janela, voz na call e
+  corpo de outro agente.
+- **O auge de longo prazo é robô:** o ponto mais alto da ambição é um robô
+  de IA rodando a Akemi como mente e persona. Isso é horizonte, não promessa
+  de curto prazo — e é justamente por isso que a arquitetura precisa nascer
+  separando mente de corpo.
+- **A tecnologia atual é o caminho, não o limite:** hoje ela vive em
+  software — PC, celular, óculos, dispositivos pequenos estilo
+  "Tamagotchi de IA". Para o Mateus isso é bom: cada formato novo é mais um
+  lugar onde a Akemi pode rodar. **Expandir onde ela funciona é objetivo
+  central**, ao lado de remover o monopólio da assinatura.
+- **Anti-monopólio também é anti-aprisionamento de corpo:** nenhum
+  dispositivo, loja de aplicativos ou fornecedor de hardware prende a
+  Akemi. Trocar de corpo — ou somar um corpo novo — não pode custar a
+  memória, a personalidade nem a liberdade de trocar de modelo/provedor.
+
+**Frase de ambição:** a Akemi é uma mente com muitos corpos — nasce no PC e
+no celular, expande para ESP32, óculos e VR, e o auge dela é rodar num
+robô; em nenhum desses corpos ela pertence a uma assinatura, a uma loja ou
+a um fornecedor.
+
 ## 1. A tese em uma frase
 
 **A Akemi é o agente pessoal open-source que quebra o monopólio da
-assinatura: presença contínua na vida do dono — sentidos, voz, atenção e
-memória no PC e no celular — com núcleo gratuito e aberto para sempre, sem
-conta nem nuvem obrigatórias, rodando com modelo local ou com a API que o
-usuário escolher, sem perder memória nem personalidade ao trocar.**
+assinatura: uma mente com muitos corpos — presença contínua na vida do
+dono, do PC e do celular ao ESP32, aos óculos, ao VR e, no auge, a um
+robô — com núcleo gratuito e aberto para sempre, sem conta nem nuvem
+obrigatórias, rodando com modelo local ou com a API que o usuário
+escolher, sem perder memória nem personalidade ao trocar de modelo, de
+provedor ou de corpo.**
 
 Quem tenta ser "o melhor modelo" perde para a nuvem a cada trimestre. Quem
 é a camada de presença — estar lá, perceber, lembrar, filtrar, falar na hora
@@ -364,6 +410,63 @@ tarefa em paralelo sem saber — quem pegou, registra; quem terminou, conta.
 Se houver conflito de instrução, a palavra do Mateus mais recente vence, e
 ela aponta o conflito em vez de escolher escondido.
 
+### 5.10 Uma mente, muitos corpos — camadas de capacidade
+
+A Akemi é **uma mente com muitos corpos**: núcleo, persona e memória são
+independentes do dispositivo; corpos são substituíveis, podem coexistir e
+nenhum deles é a Akemi inteira sozinho por obrigação. É o chip de
+identidade levado a sério como arquitetura de plataforma. Cada corpo
+declara o que sabe fazer, e a mente usa o que existe sem fingir o que não
+existe:
+
+| Corpo | Papel | O que roda nele | O que NÃO fingir |
+|---|---|---|---|
+| **ESP32 / microcontrolador** | Corpo fino: presença física barata e sempre ligada | Botão, sensor, luz/LED de estado, microfone/alto-falante simples com voz em streaming para um cérebro próximo (PC/celular na rede local) ou nuvem opcional escolhida pelo dono | LLM grande no ESP32 não existe: ele percebe e fala por streaming, quem pensa é o núcleo. Sem rede, ele degrada para sinalizar estado e guardar recado curto, não para "pensar offline" |
+| **Celular** | Corpo de bolso | Voz, notificação filtrada, recado, controle (pausar/aprovar/perguntar), percepção sob demanda | Captura contínua: bateria e privacidade mandam |
+| **PC** | Corpo completo de hoje | Tela, áudio, ações, núcleo local, modelos locais quando o hardware permite | — |
+| **Óculos** | Olhos e ouvidos sempre presentes | Câmera/microfone com indicador físico visível, voz, aviso curto no campo de visão ou no ouvido; interpretação pesada fora do óculos | Vigilância discreta: sem indicador e sem consentimento explícito por contexto, o óculos não percebe. Quem está ao redor também tem privacidade |
+| **VR** | Corpo imersivo | Avatar bem acabado, espaço próprio, conversa cara a cara, presença em mundo virtual | Substituir o uso diário: VR é sessão, não presença contínua |
+| **Robô** | Corpo físico — o auge | Percepção do ambiente, presença no espaço, ação física com limites duros de segurança | Autonomia física livre: ação no mundo real exige aprovação, limites de força/área/velocidade e parada imediata; robô não é só "um corpo com rodas" |
+
+**Protocolo aberto de corpo** — é isso que torna "expandir onde ela roda"
+engenharia, e não coleção de ports:
+
+- **Descoberta e pareamento:** corpo novo entra com token do dono, se
+  apresenta e pode ser revogado a qualquer momento. Corpo perdido ou
+  roubado é revogado sem perder a Akemi: memória e persona não moram nele.
+- **Capacidades declaradas:** cada corpo anuncia sentidos, saídas e ações
+  que suporta (ouvir, ver, falar, mostrar, acender, mover). A mente planeja
+  com o que foi declarado; capacidade nova de hardware vira recurso sem
+  reescrever a mente.
+- **Permissões por corpo:** o que o PC pode fazer, o ESP32 da sala não
+  precisa poder. Permissão é do corpo + ação, revogável no painel, e corpo
+  fino nasce com o mínimo.
+- **Sincronização de memória e estado:** um núcleo é a fonte da verdade;
+  corpos guardam cache mínimo para degradar bem e sincronizam quando a rede
+  volta. Dois corpos falando ao mesmo tempo é uma conversa só, com a mesma
+  Akemi — não duas instâncias brigando.
+- **Degradação elegante offline:** sem rede ou sem núcleo próximo, cada
+  corpo faz o que consegue de verdade (sinalizar, guardar recado, responder
+  o reflexo local) e diz o que não consegue. Nunca inventar percepção nem
+  memória para parecer presente.
+- **Protocolo aberto e documentado:** qualquer pessoa pode construir um
+  corpo novo — placa, óculos, robô — sem pedir permissão a uma loja. É o
+  anti-monopólio aplicado ao hardware: o corpo é substituível, a Akemi é
+  do dono.
+
+### 5.11 Segurança e privacidade por corpo
+
+- Câmera e microfone sempre com **indicador visível e consentimento** por
+  contexto; pausar um corpo pausa aquele sentido na hora, sem negociação.
+- Óculos e robô percebem terceiros: conversa e imagem de quem não é o dono
+  não viram memória, e o indicador existe também para quem está ao redor.
+- **Ação física em robô** exige aprovação do dono e limites duros
+  (força, velocidade, área, parada de emergência física e por voz). Quanto
+  mais corpo no mundo real, menos autonomia sem confirmação — nunca o
+  contrário.
+- Corpo revogado perde acesso na hora; segredo não mora em corpo fino, e
+  nenhum corpo guarda a memória inteira sem necessidade.
+
 ## 6. Segurança — o que ela nunca faz
 
 - Nunca executa ação a partir de conteúdo de fora (chat, tela, áudio de
@@ -453,6 +556,38 @@ Só depois de o produto ser indispensável no privado para usuários reais.
 **Pronto quando:** uma live inteira com ela respondendo chat sem o dono
 precisar moderar a assistente.
 
+### Roadmap de corpos — ordem realista de expansão
+
+Expandir onde ela roda é objetivo central, mas em ordem que a tecnologia e
+o produto sustentam. Cada corpo novo só entra quando o protocolo aberto de
+corpo (seção 5.10) já aguenta ele sem remendo:
+
+1. **PC e celular — agora.** São os corpos completos que provam o produto
+   open-source e o anti-monopólio. **Pronto quando:** as Fases 0–2 acima
+   funcionam para um estranho nesses dois corpos. **Não prometer ainda:**
+   nenhum outro corpo antes de a instalação e a presença diária estarem
+   redondas aqui.
+2. **Corpo fino ESP32 e óculos — expansão próxima.** ESP32 como presença
+   física barata (estado, botão, sensor, voz por streaming para o núcleo
+   próximo) e óculos como olhos/ouvidos com indicador e consentimento.
+   **Pronto quando:** um estranho monta/pareia o corpo fino seguindo a
+   documentação, fala com a mesma Akemi por ele, revoga o corpo e não perde
+   nada — e o óculos nunca percebe sem indicador visível. **Não prometer
+   ainda:** inteligência no ESP32, percepção contínua sem consentimento,
+   nem óculos como substituto do celular.
+3. **VR — depois.** Corpo imersivo com avatar e espaço próprio, reaproveitando
+   a presença visual bem acabada. **Pronto quando:** uma sessão inteira de
+   conversa cara a cara com a mesma memória e as mesmas permissões dos
+   outros corpos. **Não prometer ainda:** VR como presença diária nem mundo
+   virtual próprio como frente.
+4. **Robô — o horizonte, o auge.** A Akemi como mente/persona de um robô de
+   IA, com segurança física reforçada. **Pronto quando:** existir hardware
+   acessível e a ação física passar pelo mesmo crivo de aprovação e limites
+   duros da seção 5.11, demonstrado sem o dono por perto para socorrer.
+   **Não prometer ainda:** prazo, autonomia física livre, nem que robô é o
+   próximo passo — é a direção que a arquitetura protege, não a entrega do
+   trimestre.
+
 ### O que NÃO fazer
 
 - Não competir com modelo de nuvem em inteligência bruta nem prometer isso.
@@ -486,6 +621,9 @@ precisar moderar a assistente.
 - Coisas que ele parou de checar manualmente porque ela conta.
 - Custo por dia dentro do teto, sem surpresa no fim do mês.
 - Vereditos curtos dele virando ajuste em um dia, não em uma release.
+- Corpos somados sem perda: parear um corpo novo (e revogar um velho) sem
+  perder memória, persona nem configuração — a expansão de onde ela roda
+  medida como liberdade, não como coleção de gadgets.
 
 ## 9. A decisão tomada — e o próximo passo
 
