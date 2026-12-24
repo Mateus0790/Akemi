@@ -25,6 +25,7 @@ from akemi.brain.providers import FallbackProvider, LLMProvider, build_brains
 from akemi.brain.providers.base import Message
 from akemi.brain.self_improve import Evolution, Proposal
 from akemi.assinatura import self_check
+from akemi.bug_report import BugReport, BugReporter, SendResult
 from akemi.brain.vida import Vida, register_vida_actions
 from akemi.painel import FEATURE_BY_KEY, FEATURES, VALUES, PanelChoices, PanelError, PanelServer, load_token
 from akemi.brain.state import InnerState
@@ -296,6 +297,25 @@ class Akemi:
             data / "evolucao.json" if persist else None, self.moderator,
             owner=settings.owner_name, autonomous=settings.self_improve_autonomous,
         )
+        # Reporte opcional de bugs: nasce desligado; ligado, só monta preview
+        # local e espera aprovação. Os valores secretos das configurações
+        # entram na lista de limpeza para nunca aparecerem no relatório.
+        secret_values = [
+            str(getattr(settings, name))
+            for name in type(settings).model_fields
+            if any(mark in name for mark in ("key", "token", "secret", "password"))
+            and isinstance(getattr(settings, name), str)
+        ]
+        self.bug_reporter = BugReporter(
+            enabled=settings.bug_report_enabled,
+            data_dir=data if persist else None,
+            repo=settings.bug_report_repo,
+            token=settings.bug_report_github_token,
+            secrets=secret_values,
+        )
+        self.pending_bug_report: BugReport | None = None
+        self._pending_bug_source: dict | None = None
+        self._last_bug: dict | None = None
         # Só o modo local é "corpo" do próprio núcleo; o servidor anuncia o corpo remoto.
         self.local_body = True
         self.phone = None  # CompanionHub, quando o app do celular está liberado
@@ -663,6 +683,17 @@ class Akemi:
         if self.oficina is None:
             raise RuntimeError("oficina desligada")
         result = await self.oficina.propose(request)
+        if result.status == "falhou":
+            # Quebra vinda de autoalteração de código: o reporte (se o opt-in
+            # estiver ligado) marca a origem e leva só arquivos/detalhe técnico
+            # limpos — nunca o pedido nem conversa. Preview continua obrigatório.
+            files = ", ".join(result.files) or "nenhum arquivo listado"
+            self.note_bug(
+                result.detail or "a oficina falhou sem detalhe",
+                context="oficina: tentativa de mudar o próprio código e abrir PR",
+                self_change=True,
+                self_change_summary=f"Arquivos envolvidos: {files}",
+            )
         self.memory.add_episode("oficina", result.describe())
         if result.status == "aberto":
             text = f"Abri um PR: {result.title}. Tá no GitHub esperando você revisar."
@@ -672,6 +703,91 @@ class Akemi:
             text = f"Tentei fazer isso no meu código, mas não deu: {result.detail}."
         self.bus.publish(Event("speech.say", {"text": text, "origin": "oficina"},
                                source="oficina", trust=Trust.SYSTEM, priority=Priority.NORMAL))
+        return result
+
+    # ------------------------------------------- reporte opcional de bugs
+    def note_bug(
+        self,
+        error: BaseException | str,
+        *,
+        context: str = "",
+        self_change: bool = False,
+        self_change_summary: str = "",
+        self_change_diff: str = "",
+    ) -> BugReport | None:
+        """Guarda o último erro e, se o opt-in estiver ligado, monta o preview.
+
+        Nunca envia: o preview fica esperando a pessoa aprovar, editar ou
+        descartar. Desligado, nem o relatório é montado.
+        """
+        self._last_bug = {
+            "error": error,
+            "context": context,
+            "self_change": self_change,
+            "self_change_summary": self_change_summary,
+            "self_change_diff": self_change_diff,
+        }
+        if not self.bug_reporter.enabled or self.pending_bug_report is not None:
+            return None
+        report = self.bug_reporter.prepare(**self._last_bug)
+        self.pending_bug_report = report
+        self._pending_bug_source = dict(self._last_bug)
+        if not self.pause.paused:
+            self.bus.publish(Event(
+                "speech.say",
+                {"text": "Algo quebrou aqui dentro. Montei um reporte de bug limpo, "
+                         "sem conversa nem chaves. Dá uma olhada com /bug quando puder; "
+                         "nada sai sem você aprovar.", "origin": "bug_report"},
+                source="bug_report", trust=Trust.SYSTEM, priority=Priority.LOW,
+            ))
+        return report
+
+    def prepare_bug_report(self, description: str = "") -> BugReport:
+        """Preview do último erro (ou da descrição dada). Não envia nada."""
+        if self.pending_bug_report is not None and not description.strip():
+            return self.pending_bug_report
+        if self._last_bug is not None:
+            source = dict(self._last_bug)
+            if description.strip():
+                source["context"] = description.strip()
+        elif description.strip():
+            source = {"error": description.strip(), "context": "relatado pelo dono no console"}
+        else:
+            raise ValueError("nenhum erro recente para reportar; descreva com /bug <o que quebrou>")
+        report = self.bug_reporter.prepare(**source)
+        self.pending_bug_report = report
+        self._pending_bug_source = source
+        return report
+
+    def edit_pending_bug_report(self, context: str) -> BugReport:
+        """Troca o contexto técnico do preview e mostra de novo, limpo."""
+        if self._pending_bug_source is None:
+            raise ValueError("nenhum reporte esperando; comece com /bug")
+        source = dict(self._pending_bug_source)
+        source["context"] = context.strip()
+        report = self.bug_reporter.prepare(**source)
+        self.pending_bug_report = report
+        self._pending_bug_source = source
+        return report
+
+    async def approve_pending_bug_report(self, *, force: bool = False) -> SendResult:
+        """A pessoa viu o preview e aprovou: envia ou gera o link."""
+        if self.pending_bug_report is None:
+            raise ValueError("nenhum reporte esperando aprovação; comece com /bug")
+        result = await self.bug_reporter.approve_and_send(
+            self.pending_bug_report, approved=True, force=force
+        )
+        if result.status in ("enviado", "link"):
+            self.pending_bug_report = None
+            self._pending_bug_source = None
+        return result
+
+    def discard_pending_bug_report(self) -> SendResult:
+        if self.pending_bug_report is None:
+            raise ValueError("nenhum reporte esperando; nada para descartar")
+        result = self.bug_reporter.discard(self.pending_bug_report)
+        self.pending_bug_report = None
+        self._pending_bug_source = None
         return result
 
     # ------------------------------------------------------------ autocura
@@ -789,6 +905,19 @@ class Akemi:
                 await self.evolve()
             except Exception as exc:  # nunca derruba a Akemi
                 logger.warning("evolution round failed", error=str(exc))
+                # Autoevolução quebrando também só vira preview com opt-in;
+                # o resumo leva contagens, nunca o texto das propostas/conversa.
+                active = len(self.evolution.active)
+                pending = len(self.evolution.pending)
+                self.note_bug(
+                    exc,
+                    context="autoevolução: revisão periódica da própria persona",
+                    self_change=True,
+                    self_change_summary=(
+                        f"Mudanças ativas: {active}; pendentes: {pending} "
+                        "(conteúdo omitido por privacidade)"
+                    ),
+                )
 
     # ------------------------------------------------------------ memória
     async def consolidate_memory(self) -> ConsolidationReport:
@@ -867,6 +996,11 @@ class Akemi:
             self.mind.initiative = bool(value)
         elif key == "self_improve_autonomous":
             self.evolution.autonomous = bool(value)
+        elif key == "bug_report_enabled":
+            self.bug_reporter.enabled = bool(value)
+            if not value:  # desligou: preview pendente morre junto
+                self.pending_bug_report = None
+                self._pending_bug_source = None
         elif key == "vida_absence_hours":
             self.vida.absence_s = float(value) * 3600
         elif key == "min_seconds_between_unprompted_speech":

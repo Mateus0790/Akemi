@@ -159,6 +159,16 @@ class Settings(BaseSettings):
     oficina_llm_timeout_s: float = 300.0  # escrever código demora mais que conversar
     oficina_test_timeout_s: float = 900.0
 
+    # --- Reporte opcional de bugs (docs/REPORTE_BUGS.md) ---
+    # Nasce desligado/opt-in. Ligado, ela só monta um preview local e
+    # pergunta; nada sai sem aprovação, nem na autoevolução.
+    bug_report_enabled: bool = False
+    # Opcional: token fine-grained do próprio usuário, só Issues (escrita)
+    # no repositório original. Sem token, ela gera link pré-preenchido.
+    # Senha nunca é pedida nem guardada.
+    bug_report_github_token: str = ""
+    bug_report_repo: str = "Mateus0790/Akemi"  # repositório original
+
     # --- MCP: ferramentas de outros aplicativos (docs/MCP.md) ---
     mcp_enabled: bool = True
     # Arquivo(s) no formato do Claude Desktop/Cursor, separados por ";" ou lista JSON.

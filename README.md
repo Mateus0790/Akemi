@@ -244,6 +244,7 @@ sem parar o produto.
 - [Visão do produto](docs/visao-agente-pessoal.md)
 - [Executável do Windows](docs/EXE.md)
 - [Custo e teto diário](docs/CUSTO.md)
+- [Reporte opcional de bugs](docs/REPORTE_BUGS.md)
 - [Apps por MCP](docs/MCP.md)
 - [Voz e reconhecimento do dono](docs/VOZ.md)
 - [Celular](docs/CELULAR.md) e [celular em Rust](docs/CELULAR_RUST.md)
