@@ -1,0 +1,504 @@
+# Akemi — visão: agente pessoal open-source, sem monopólio de assinatura
+
+Documento de visão e arquitetura, escrito em 24/12/2026 a pedido do Mateus:
+"pense bastante como a akemi deve funcionar já que ela é pra ser um melhor
+agente pessoal possível".
+
+Base: o que a Akemi já é na v0.2.0 (README e `docs/ARCHITECTURE.md` do repo),
+o contexto real do Mateus e o que já existe ao redor dela.
+
+## Decisão registrada — 24/12/2026
+
+O Mateus decidiu em 24/12/2026: **"Akemi: produto open-source pra outros"**.
+O trabalho número um dela nos próximos 30 dias é virar produto open-source
+para outras pessoas usarem — não só presença pessoal no PC dele, nem
+live/VTuber primeiro.
+
+O que isso muda:
+
+- **Sucesso muda de definição:** outra pessoa instala, configura sem ler
+  manual, usa uma semana e continua usando. Não basta funcionar na máquina
+  do Mateus, com o Mateus por perto para consertar.
+- **O Mateus vira usuário nº 1 e mantenedor**, não o único usuário: o uso
+  dele continua sendo o teste mais honesto, mas toda decisão de produto é
+  julgada também pela pergunta "um estranho consegue isso sozinho?".
+- **Instalação, documentação, releases e suporte viram trabalho de
+  produto**, não enfeite: assistente visual de instalação, um provider
+  padrão que funciona, painel bonito, docs de usuário e de contribuidor,
+  FAQ e canal de feedback/issues entram no caminho crítico.
+- **Live/VTuber sai do caminho crítico** e vira fase posterior; integrações
+  demais e minijogos continuam fora.
+- A tese de presença contínua e os cinco princípios não mudam — eles são o
+  produto. O que muda é para quem eles precisam funcionar sem ajuda.
+
+## Objetivo declarado — 24/12/2026
+
+O Mateus declarou o objetivo dele com a Akemi, nas palavras dele:
+**"Meu objetivo com a Akemi, é remover os monopólios de ia onde vai querer
+cobrar uma assinatura"**. E esclareceu logo depois: **"Eu não ligo se a
+pessoa vai querer usar uma chave de API paga"**.
+
+Ou seja, o alvo não é API paga nem nuvem em si — é o **aprisionamento**:
+assinatura obrigatória do agente, conta obrigatória, memória e personalidade
+presas num fornecedor só, recurso essencial atrás de paywall. Usar chave de
+API paga de terceiro é escolha legítima do usuário e não fere o objetivo;
+modelo local, provedor gratuito e API paga são **opções equivalentes de
+primeira classe**, com troca fácil e custo visível, sem a Akemi empurrar
+nenhum deles e sem cobrar pedágio próprio.
+
+Compromissos que nascem disso:
+
+- **Núcleo gratuito e aberto para sempre**, sob licença permissiva: nenhum
+  recurso essencial atrás de paywall, nenhuma versão "premium" do cérebro.
+- **Sem conta obrigatória e sem nuvem obrigatória:** instala e usa sem se
+  cadastrar em serviço da Akemi; se um dia houver serviço opcional, ele é
+  isso — opcional, e sair dele não apaga a Akemi de ninguém.
+- **Roda com modelo local quando o hardware permite** e aceita qualquer
+  provedor/API compatível; trocar de modelo ou provedor não perde memória,
+  personalidade nem configuração. A Akemi do usuário continua sendo dele.
+- **O usuário é dono dos dados, da memória e da configuração**, em formato
+  aberto e exportável. Exportar e sair é direito, não favor — inclusive
+  sair para outro agente.
+- **Honestidade de custo:** modelo local grande exige hardware; API de
+  terceiro pode custar, e isso é custo do provedor escolhido, não
+  assinatura da Akemi. O objetivo é remover o pedágio e o aprisionamento,
+  não fingir que computação é grátis.
+
+---
+
+## 1. A tese em uma frase
+
+**A Akemi é o agente pessoal open-source que quebra o monopólio da
+assinatura: presença contínua na vida do dono — sentidos, voz, atenção e
+memória no PC e no celular — com núcleo gratuito e aberto para sempre, sem
+conta nem nuvem obrigatórias, rodando com modelo local ou com a API que o
+usuário escolher, sem perder memória nem personalidade ao trocar.**
+
+Quem tenta ser "o melhor modelo" perde para a nuvem a cada trimestre. Quem
+é a camada de presença — estar lá, perceber, lembrar, filtrar, falar na hora
+certa — não tem concorrente, porque nenhum dos outros agentes mora no
+computador do dono, ouve a call, vê a tela e conhece a rotina. E quem cobra
+assinatura para liberar o próprio agente cria o aprisionamento que a Akemi
+existe para remover: aqui, o cérebro é substituível, a presença e a memória
+são do usuário.
+
+O trabalho dela, que Tony/Claude/GPT não fazem:
+
+1. **Estar presente sem ser chamada.** Perceber tela, áudio, chat e horário,
+   e transformar isso em ajuda no momento certo — ou em silêncio, que é a
+   escolha certa na maioria das vezes.
+2. **Ser a voz e o rosto da operação.** O Mateus já delega produção e
+   postagem diária do Noxium a agentes; a Akemi é quem avisa por voz "postou
+   às 12h, capa aplicada", "o render atrasou", "chegou mensagem de verdade
+   no Instagram" — sem ele abrir cinco apps.
+3. **Filtrar o mundo para ele.** Mensagem que importa vs. reel compartilhado,
+   chat da live que merece resposta, alerta que pode esperar. Atenção é o
+   recurso escasso dele; a Akemi é a porteira.
+4. **Lembrar da vida, não só das tarefas.** Planos com data, o que ele disse
+   que ia fazer, como foi, o que ele prefere. Memória de convivência, que
+   nenhum agente de nuvem tem porque não convive.
+5. **Orquestrar os cérebros maiores.** Quando o assunto é código, análise ou
+   produção pesada, ela não finge ser o melhor modelo: ela prepara o
+   contexto, chama Tony/Claude/GPT (via MCP, casca ou cérebro compartilhado
+   do Notion), acompanha e traz o resultado de volta em voz, resumido.
+6. **Não aprisionar ninguém.** Nenhuma assinatura, conta ou nuvem da Akemi
+   entre o usuário e a própria assistente. Modelo local, provedor gratuito
+   e API paga são caminhos equivalentes; trocar é um ajuste, não uma
+   migração com perda.
+
+## 2. Para quem ela existe
+
+Para outras pessoas usarem — com o Mateus como usuário nº 1 e mantenedor.
+O perfil de referência continua sendo ele, porque produto de agente pessoal
+desenhado para "todo mundo" não encaixa em ninguém; mas cada escolha precisa
+sobreviver a um estranho instalando sozinho. Ele:
+
+- conversa em pt-BR, com instruções curtas e vereditos curtos sobre proposta
+  concreta ("Curti n", "Vai fazendo ai", "Ent ta bom");
+- já orquestra vários agentes pelo Notion como cérebro compartilhado e não
+  quer carregar contexto entre eles na mão;
+- delega operação contínua (Noxium: produzir e postar todo dia) mas audita a
+  entrega e cobra qualidade vendo o resultado;
+- se importa com acabamento: achou o Hermes "muito feio e cru", gostou do
+  OpenCode. Ferramenta feia ele abandona, por mais poderosa que seja;
+- quer renda com a IA trabalhando de forma automática, sem promessa de ganho
+  e sem gastar sem aprovação;
+- mistura assuntos sem cerimônia e decide pelo critério dele depois de ouvir
+  os números.
+
+Consequência direta: a Akemi tem que ser **bonita, rápida de entender e
+obediente ao veredito curto**. Se cada ajuste exigir editar YAML e ler log,
+ela morre igual às outras ferramentas cruas. Se ela falar demais, ele desliga
+o som. Se ela agir sem contar, ele perde a confiança. O desenho inteiro
+abaixo nasce disso.
+
+Ser open-source para outros, sem monopólio de assinatura, é o objetivo
+declarado dos próximos 30 dias.
+Isso não afrouxa o padrão acima — endurece: se o Mateus, que conhece o
+código, precisa de manual ou de arquivo editado na mão, um estranho desiste
+na instalação. O uso diário dele é o laboratório; a régua de pronto é o
+estranho que instala, usa uma semana e continua.
+
+## 3. Os cinco princípios
+
+### 3.1 Presença com freio: o silêncio é o padrão
+
+Proatividade sem freio vira interrupção, e interrupção vira desinstalação.
+Toda fala espontânea passa por um orçamento de atenção: quantas vezes ela já
+falou hoje sem ser chamada, qual o custo de interromper agora (ele está em
+call? jogando? codando?), qual o valor do que ela tem a dizer. A regra de
+bolso: **se não vale interromper um amigo, não vale interromper o Mateus.**
+Ela anota e entrega no próximo momento natural — quando ele chama, quando a
+call acaba, no resumo do dia.
+
+### 3.2 Confiança se constrói contando o que fez
+
+Ela pode agir sozinha dentro do combinado, mas **tudo que ela faz fica
+registrado e é contado** em linguagem simples: "respondi o chat", "segurei
+três mensagens, uma era urgente", "o render do longo está em 60%". Nada de
+ação invisível. E o veredito dele é lei: "para de fazer isso" desliga na
+hora, sem discutir, sem reativar sozinha depois.
+
+### 3.3 Local-first: a vida dele não sai da máquina sem motivo
+
+Tela, áudio, transcrição e memória moram no PC dele. A nuvem entra para
+pensar e falar melhor, com o mínimo de contexto necessário — nunca o fluxo
+bruto de percepção. Janela de banco/senha não é lida, conversa de terceiros
+não vira memória, segredo não é falado em voz alta nem gravado em log. Isso
+já está no desenho atual (Trust por origem, moderação de saída) e é para
+manter e endurecer, não relaxar.
+
+### 3.4 Custo é uma funcionalidade, não uma surpresa
+
+Agente ligado o dia todo com modelo grande é uma conta, não um produto. A
+Akemi pensa em camadas: reflexo local sem modelo, modelo rápido para triagem
+e conversa, modelo profundo só quando vale — e ela sabe quanto gastou hoje.
+Teto diário configurável; ao aproximar do teto, ela degrada com elegância
+(voz local, modelo menor, menos pensamento ocioso) e avisa. Nunca gastar
+sem aprovação continua valendo para qualquer compra, assinatura ou API paga
+nova. E custo visível não é purismo: se o usuário escolhe uma API paga,
+ótimo — ela mostra quanto está custando e deixa trocar quando ele quiser,
+sem empurrar provedor nenhum e sem cobrar pedágio próprio por cima. O que
+ela nunca faz é transformar o próprio núcleo em assinatura.
+
+### 3.5 Personalidade com função, não brinquedo
+
+O jeito VTuber/parceira — humor, opinião, sarcasmo carinhoso — existe para
+tornar a convivência boa e a comunicação eficiente, não para performar
+consciência. Humor dela reflete estado real do sistema (cansada = fila
+cheia, animada = tarefa fechada), não teatro. Se um traço de personalidade
+atrapalha a tarefa, a tarefa vence. Ela é uma parceira competente que por
+acaso é divertida, não uma personagem que por acaso ajuda.
+
+## 4. O que mantém, o que muda, o que mata
+
+### Mantém (é o coração e já está certo)
+
+- **Barramento de eventos com Trust por origem** (OWNER/SYSTEM/PUBLIC) e a
+  regra de ouro: conteúdo de fora nunca dispara ação. Isso é arquitetura de
+  segurança de verdade, rara em agente pessoal.
+- **Filtro de atenção em camadas** (ignorar / observar / rápido / profundo).
+- **Memória SQLite com busca por relevância e consolidação** que resume o
+  antigo e extrai fatos só das conversas com o dono.
+- **Voz em streaming frase a frase, interrupção falando por cima, reconhecer
+  a voz do dono** — outra pessoa conversa, mas não manda.
+- **Núcleo e corpo separados** (cérebro num processo/servidor, sentidos no
+  PC e no celular), com a mesma Akemi respondendo onde ele falou por último.
+- **Ações com níveis de permissão** (livre / confirmação / proibida) e
+  rotinas aprovadas por frase.
+- **Secretária nos chats** com `pode_contar` explícito e recados — é filtro
+  de atenção aplicado ao mundo real dele.
+- **Modo Casca**: ela como corpo/voz dos agentes de código enquanto eles
+  trabalham. É a tese da seção 1 já funcionando em miniatura.
+- **Chip de identidade**: a Akemi é o jeito + memórias, não o modelo. Trocar
+  de cérebro ou de corpo sem deixar de ser ela.
+
+### Muda (existe, mas do jeito errado para o uso diário)
+
+- **Configuração**: hoje são 40 variáveis de `.env` e YAMLs. Para o Mateus,
+  o caminho feliz tem que ser: instalar, falar, ela funciona; ajustar por
+  voz ou por um painel bonito, não por arquivo. `.env` continua existindo
+  para quem mexe no código, mas deixa de ser a porta de entrada.
+- **Painel**: precisa virar produto, não página de ajustes. É a cara dela
+  quando ele olha: estado, o que ela fez hoje, o que está vigiando, custo do
+  dia, botões grandes de pausar/liberar. Acabamento aqui é retenção.
+- **Pensamento ocioso**: hoje reflete e decide se fala. Precisa virar
+  **trabalho ocioso útil com orçamento**: revisar pendências, preparar o
+  resumo do dia, checar se algo que ele pediu ficou pronto — e quase nunca
+  virar fala espontânea. Pensar para servir, não para existir.
+- **Vontade própria**: gostos e opiniões formados sozinha são charme, mas
+  não podem competir com a agenda dele. Vontade vira tempero da conversa,
+  nunca pauta que ela impõe. O núcleo de lealdade da persona já diz isso;
+  falta o código respeitar com a mesma força.
+- **Autoevolução e Oficina**: abrir PR no próprio código é ótimo; mudar a si
+  mesma em produção, não. Evolução sempre como proposta revisável (PR,
+  diff, antes/depois), com desfazer fácil. Ela propõe, ele aprova com um
+  veredito curto.
+- **Dois apps de celular** (Flutter e Rust) e núcleo em duas linguagens:
+  escolher **um corpo móvel** e um caminho principal, e congelar o outro.
+  Manutenção dividida é onde projeto pessoal morre.
+- **Providers demais**: NVIDIA, OpenAI, Anthropic, Ollama, llama.cpp, Fish,
+  ElevenLabs, Kokoro, Piper. Manter a abstração — ela é a liberdade de
+  escolha que o objetivo pede — mas com **um padrão que funciona sem
+  pensar**, runtimes locais abertos e APIs compatíveis como cidadãos de
+  primeira classe, e troca fácil (automática por falha, manual por vontade)
+  sem perder memória nem persona — não uma matriz que ele precisa
+  administrar.
+
+### Mata (ou congela sem culpa)
+
+- **Minijogos por voz como frente de desenvolvimento.** Ficam se já
+  funcionam; não recebem mais investimento. Não é o trabalho dela.
+- **Secretária em quatro plataformas ao mesmo tempo.** WhatsApp e o que ele
+  realmente usa primeiro; Teams/Discord/Telegram só se virar uso real.
+  Superfície de integração é custo de manutenção e de segurança.
+- **Avatar de desktop em Tk.** Se for ter presença visual, que seja bonita de
+  verdade (overlay bem acabado ou VTube Studio na live) — avatar cru
+  confirma o preconceito de ferramenta feia. Ou faz direito, ou não faz.
+- **Qualquer recurso que exija ele ler documentação para usar.** Se precisa
+  de manual, o desenho está errado para este usuário.
+
+## 5. Arquitetura em blocos
+
+```
+ PERCEPÇÃO (corpos)        ATENÇÃO              MENTE                 SAÍDA
+ PC: mic, tela, áudio  ┐   orçamento de    ┌─ reflexo (sem modelo)  voz (streaming,
+ celular: mic, notif.  ├─► interrupção ──► ├─ rápido (triagem/      interrupção)
+ live: chat            │   Trust por       │   conversa)            painel bonito
+ agentes: casca/MCP    │   origem          ├─ profundo (só vale)    ações c/ permissão
+ relógio: rotinas      ┘                   └─ delegar (Tony/Claude/ recados/resumo
+                                                GPT via Notion/MCP)
+ MEMÓRIA: episódio → fato → resumo → cérebro compartilhado (Notion)
+ CONFIANÇA: registro de tudo que fez, custo do dia, desfazer, pausar
+```
+
+### 5.1 Percepção
+
+Sentidos baratos e contínuos, interpretação cara e rara. VAD e detecção de
+mudança de tela rodam local; Whisper e OCR só quando algo muda; modelo de
+visão só quando a pergunta exige. Cada sentido tem interruptor visível e
+indicador de "estou ouvindo/olhando" — presença sem vigilância opaca. No
+celular, percepção é notificação e voz sob demanda, não captura contínua:
+bateria e privacidade mandam.
+
+### 5.2 Atenção
+
+O filtro atual ganha o **orçamento de interrupção**: contexto (em call,
+jogando, codando, madrugada), urgência real, novidade e quantas vezes ela já
+interrompeu. Saídas possíveis, da mais comum para a mais rara: ignorar,
+anotar para o resumo, sussurrar no painel, falar. Falar espontaneamente é o
+último recurso, não a demonstração de inteligência.
+
+### 5.3 Memória em camadas
+
+1. **Episódio**: o que aconteceu, com hora e origem (SQLite, local).
+2. **Fato**: o que é verdade sobre ele e a vida dele, extraído só de conversa
+   com o dono, com data e fonte — fato velho perde para fato novo.
+3. **Resumo**: consolidação periódica que aposenta episódio antigo sem apagar
+   o que importa.
+4. **Cérebro compartilhado (Notion)**: o que os outros agentes também
+   precisam saber — projetos, decisões, compromissos. A Akemi lê antes de
+   agir em assunto de projeto e escreve o que for durável, sem segredo,
+   marcando o substituído em vez de apagar. Ela não duplica o Notion dentro
+   dela nem tenta ser a memória única: memória de convivência é dela,
+   memória de trabalho é compartilhada.
+
+Ele pode perguntar "o que você lembra de mim?" e ver, corrigir e mandar
+esquecer — memória sem botão de esquecer não é confiança, é arquivo.
+
+### 5.4 Ferramentas e ações
+
+Toda ação tem nível: **livre** (reversível e barata), **confirmação** (voz ou
+toque, com o que vai acontecer dito em uma frase), **proibida sem ele**
+(gastar, publicar em nome dele fora do combinado, apagar, mandar mensagem
+como se fosse ele sem regra prévia). MCP entra como catálogo de ferramentas
+com o mesmo crivo: ferramenta nova nasce em confirmação, e só vira livre
+depois de ele aprovar o comportamento algumas vezes. Rotina aprovada é
+contrato: ela executa igual, conta que executou e para se o mundo mudar.
+
+### 5.5 Voz em tempo real
+
+A conversa tem que parecer conversa: começar a responder em menos de um
+segundo com uma frase curta enquanto o resto pensa, aceitar interrupção,
+não ler markdown, não despejar lista em voz alta. Resposta longa vira resumo
+falado + detalhe no painel/Notion. Voz principal na nuvem pela qualidade,
+voz local de reserva sem drama — e ela avisa quando trocou, uma vez.
+
+### 5.6 Presença visual
+
+Uma cara só, bem acabada: painel/overlay com estado legível de relance
+(ouvindo, pensando, falando, vigiando, pausada), o que ela fez hoje e o
+custo do dia. Avatar VTuber é para a live, quando houver live — presença
+diária é utilidade bonita, não personagem pulando na tela enquanto ele
+trabalha.
+
+### 5.7 PC e celular
+
+Um núcleo, dois corpos. O PC é o corpo completo (tela, áudio, ações); o
+celular é o corpo de bolso (voz, notificação filtrada, recado, controle:
+pausar, aprovar, perguntar). Estado e memória são do núcleo; corpo novo
+entra com token e pode ser revogado. Sem PC, ela degrada para secretária e
+lembrete — útil, sem fingir que percebe o que não percebe.
+
+### 5.8 Modelo local, API paga e provedor gratuito — sem pedágio
+
+Regra simples: **local para perceber e triar, modelo maior para pensar e
+falar bonito, delegação para trabalhar pesado** — e "modelo maior" pode ser
+local, gratuito ou API paga, conforme o hardware e a vontade do dono.
+Reflexo e triagem locais, modelos abertos pequenos/médios locais quando o
+hardware permite, nuvem opcional e substituível, cache e teto de custo
+segurando a conta de quem escolhe API. Troca de provedor é infraestrutura
+dela, não decisão diária dele: falha ou teto de custo troca sozinha e conta
+depois; vontade do usuário troca em um ajuste, sem perder memória,
+personalidade nem configuração. A identidade dela não mora em nenhum
+modelo — mora na persona, na memória e no estado, o chip, em formato
+aberto e exportável.
+
+### 5.9 Conversa com os outros agentes
+
+Tony, Claude e GPT são colegas de trabalho, não rivais nem subordinados. A
+Akemi: lê o cérebro compartilhado antes de opinar em projeto; quando delega,
+manda contexto pronto e critério de pronto; quando recebe, resume em voz e
+registra a decisão onde os outros leem. Nada de dois agentes fazendo a mesma
+tarefa em paralelo sem saber — quem pegou, registra; quem terminou, conta.
+Se houver conflito de instrução, a palavra do Mateus mais recente vence, e
+ela aponta o conflito em vez de escolher escondido.
+
+## 6. Segurança — o que ela nunca faz
+
+- Nunca executa ação a partir de conteúdo de fora (chat, tela, áudio de
+  terceiro, página, mensagem encaminhada). Trust é da origem, não do texto.
+- Nunca gasta, assina, compra ou publica fora do combinado sem aprovação
+  explícita dele, na hora.
+- Nunca manda mensagem se passando por ele fora de regra prévia escrita
+  (`pode_contar` e limites da secretária), e sempre se identifica como
+  assistente quando responde por ele.
+- Nunca grava segredo em memória, log, Notion ou repo; nunca fala segredo em
+  voz alta; chave mora só no `.env`/cofre local.
+- Nunca se modifica em produção: evolução é PR revisável com desfazer.
+- Nunca continua percebendo depois do "pausa": pausar é imediato, visível e
+  sem negociação. E ela mostra o que percebeu enquanto estava ativa.
+- Código e ferramentas rodam com o menor privilégio possível; ação no PC é
+  lista permitida, não shell livre disfarçado.
+
+## 7. Roadmap de produto em fases curtas e testáveis
+
+Cada fase só está pronta quando **um estranho** consegue ver a diferença
+usando sozinho, sem o Mateus por perto. Nada de fase de três meses sem
+entrega, e nada de recurso novo antes de a porta de entrada funcionar.
+
+### Fase 0 — Release instalável e confiável (fundação de produto)
+
+Testes e CI verdes, versionamento com changelog e release no GitHub,
+licença permissiva em texto canônico detectável, instalação em minutos com
+assistente visual — sem editar `.env` na mão e **sem criar conta nem assinar
+nada da Akemi**. O instalador detecta o hardware e recomenda o caminho
+viável: modelo local aberto quando a máquina aguenta, ou conectar uma API
+compatível — gratuita ou paga, escolha do usuário, custo estimado na tela.
+Painel bonito mínimo com estado, pausar e custo do dia. Privacidade e custo
+explicados na tela durante a instalação: o que fica local, o que vai para o
+provedor escolhido, teto diário, telemetria só opt-in e desligada por
+padrão.
+**Pronto quando:** uma pessoa que nunca viu o repo baixa a release, instala,
+fala "Akemi" e ela responde em voz — sem assinar nada da Akemi, sem abrir
+arquivo de configuração e sem pedir ajuda; e consegue trocar de modelo ou
+provedor depois sem perder a Akemi dela.
+
+### Fase 1 — Presença que não irrita, para qualquer dono
+
+Orçamento de interrupção, resumo do dia em voz/painel (o que ela fez, o que
+segurou, o que espera decisão), registro legível de ações e custo do dia,
+com os limites ajustáveis no painel. Documentação de usuário curta e FAQ
+com as dúvidas reais da instalação.
+**Pronto quando:** um usuário de fora passa uma semana com ela ligada sem
+querer desligar o som — e consegue responder "o que você fez hoje?" só
+ouvindo o resumo.
+
+### Fase 2 — Porteira da atenção com segurança para terceiros
+
+Notificações e secretária filtradas pelo critério do dono, recados com
+urgência real e vigias sob pedido, com permissões explícitas por integração
+e o contrato de segurança visível: segredos só no cofre/`.env` local, ação
+a partir de conteúdo de fora nunca, gastar/publicar/mandar mensagem como o
+dono só com aprovação ou regra prévia escrita.
+**Pronto quando:** o usuário para de abrir app para checar se aconteceu
+algo — e consegue auditar, no painel, tudo que ela fez em nome dele.
+
+### Fase 3 — Memória de convivência que um estranho confia
+
+Fatos com fonte e data, "o que você lembra de mim?" com corrigir/esquecer,
+planos com data acompanhados sem cobrar, memória e persona em formato
+aberto, exportar/apagar em um clique — inclusive para levar para outro
+agente. Integração com cérebro compartilhado (Notion) como opção, não
+dependência: quem não usa Notion tem a experiência completa.
+**Pronto quando:** ela retoma um assunto de dias atrás corretamente, sem
+reexplicação, nunca inventa lembrança — e o usuário consegue apagar tudo
+que ela sabe dele sem tocar em arquivo.
+
+### Fase 4 — Contribuidor consegue entrar (open-source de verdade)
+
+Documentação de contribuidor, exemplos de extensão/ferramenta, guia de
+arquitetura curto, issues organizadas com canal de feedback, releases
+regulares com changelog legível, roadmap público e critério público do que
+entra ou não — governança aberta, porque núcleo aberto com decisão fechada
+também é uma forma de monopólio.
+**Pronto quando:** alguém de fora abre o primeiro PR útil seguindo só a
+documentação, e um usuário relata problema por issue e recebe resposta com
+versão corrigida em release.
+
+### Fase 5 — Presença pública (live/VTuber), fora do caminho crítico
+
+Chat da live com a mesma porteira, avatar bem acabado, clipes e chamada.
+Só depois de o produto ser indispensável no privado para usuários reais.
+**Pronto quando:** uma live inteira com ela respondendo chat sem o dono
+precisar moderar a assistente.
+
+### O que NÃO fazer
+
+- Não competir com modelo de nuvem em inteligência bruta nem prometer isso.
+- Não transformar personalidade em produto: sem "consciência", sem ciúme, sem
+  dependência emocional desenhada.
+- Não abrir dez integrações novas antes de a instalação e o uso diário
+  estarem redondos para estranhos; integração demais é suporte demais.
+- Não reescrever em outra linguagem por esporte; Rust onde mede ganho, Python
+  onde itera rápido.
+- Não monetizar o núcleo nunca: sustentabilidade vem de doação, suporte,
+  hospedagem opcional e serviços — nunca de fechar recurso essencial atrás
+  de assinatura. Se um dia houver serviço pago opcional, sair dele não pode
+  apagar memória, persona nem função essencial de ninguém.
+- Não fazer purismo anti-API-paga nem atacar empresa específica com
+  afirmação não verificada: o posicionamento é contra lock-in e pedágio,
+  não contra quem escolhe pagar um provedor.
+- Não deixar o gosto do mantenedor atropelar o estranho: recurso que só o
+  Mateus entende não entra no caminho feliz de ninguém.
+- Minijogos e live/VTuber não voltam ao caminho crítico sem decisão nova.
+
+## 8. Como saber se está funcionando
+
+- Estranho instala sozinho, usa uma semana e continua **sem assinar nada
+  da Akemi**. Métrica número um, sem romantizar — e o Mateus, usuário nº 1,
+  deixa ela ligada também.
+- Troca de modelo/provedor (local ↔ gratuito ↔ API paga) sem perder
+  memória, personalidade nem configuração, medida em minutos e sem ajuda.
+- Interrupções espontâneas por dia: poucas, e a maioria útil quando ele
+  avalia depois.
+- Perguntas que ela responde sem ele repetir contexto.
+- Coisas que ele parou de checar manualmente porque ela conta.
+- Custo por dia dentro do teto, sem surpresa no fim do mês.
+- Vereditos curtos dele virando ajuste em um dia, não em uma release.
+
+## 9. A decisão tomada — e o próximo passo
+
+**Decidido em 24/12/2026: produto open-source para outros, para remover o
+monopólio da assinatura** (registros no topo deste documento). Presença
+diária no PC do Mateus continua sendo o laboratório e live/VTuber vira fase
+posterior; o caminho crítico dos próximos 30 dias é a Fase 0 virando release
+que um estranho instala sozinho, usa sem assinar nada da Akemi e troca de
+modelo/provedor sem perder a Akemi dele.
+
+Próximo passo concreto de produto: fechar a Fase 0 — testes/CI verdes,
+assistente visual de instalação sem editar `.env` e sem conta, detecção de
+hardware recomendando modelo local viável ou API compatível à escolha do
+usuário, licença permissiva detectável, changelog e primeira release no
+GitHub — e colocar essa release na mão de uma pessoa de fora para instalar
+sem ajuda. O que ela travar é o backlog real da Fase 1.
