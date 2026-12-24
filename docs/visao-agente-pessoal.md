@@ -471,11 +471,18 @@ engenharia, e não coleção de ports:
 
 O Mateus declarou a direção, nas palavras dele: **"A linguagem principal
 de programação dela to pensando em Rust, já que tende a ser a melhor
-atualmente"**. Veredito honesto: **Rust sim, como linguagem principal do
-núcleo — mas por estrangulamento (strangler), nunca por reescrita de uma
-vez.** "Melhor linguagem" não existe no abstrato; existe a linguagem certa
-para cada gargalo, e os gargalos da Akemi apontam para Rust justamente onde
-ela quer chegar.
+atualmente"**. E esclareceu a regra logo depois: **"Eu não pretendo migrar
+todo código dela ainda pra Rust, mas as coisas novas em Rust, e somente o
+necessário em python"**.
+
+Ou seja, a regra é de **crescimento, não de reescrita**: código novo nasce
+em Rust; Python fica só onde é necessário — o que já existe e funciona, e
+o que o ecossistema de IA/plugins ainda só entrega bem em Python. Sem
+migração total agora. Veredito honesto: **Rust sim, como linguagem
+principal daqui para frente — por crescimento e estrangulamento
+(strangler), nunca por reescrita de uma vez.** "Melhor linguagem" não
+existe no abstrato; existe a linguagem certa para cada gargalo, e os
+gargalos da Akemi apontam para Rust justamente onde ela quer chegar.
 
 **Por que Rust combina com a tese dela:**
 
@@ -524,26 +531,56 @@ ela quer chegar.
   trocar a linguagem não conserta nada. Migração sem gargalo medido é
   moda, não engenharia.
 
-**Estratégia: estrangulamento, módulo a módulo.**
+**Estratégia: código novo em Rust, Python só no necessário.**
 
-- **Rust assume a fundação:** instalador e binário único, corpo e protocolo
-  aberto de corpo (seção 5.10), áudio e tempo real, segurança/permissões,
-  desempenho e consumo. É a camada que precisa ser rápida, estável e
-  instalável em qualquer lugar — inclusive, no limite, no corpo fino.
-- **Python vira camada de extensão e prototipagem rápida**, atrás de uma
-  fronteira clara e com **contrato versionado** entre núcleo e extensão:
-  plugins, ferramentas, integrações e experimentos de comportamento nascem
-  em Python, onde iterar é barato e contribuidor entra fácil; o que provar
-  valor e virar gargalo migra para o núcleo.
-- **Cada módulo migra quando o ganho é medido**, não por calendário: o
-  critério é gargalo demonstrado (latência, consumo, instalação que
-  quebra, corpo novo que Python não alcança), com os testes acompanhando o
-  módulo e o comportamento antigo servindo de oráculo. Módulo que funciona
-  e não é gargalo fica onde está.
+- **A regra padrão é Rust.** Recurso novo, módulo novo, corpo novo,
+  ferramenta do núcleo: nasce em Rust. Não é preferência estética, é a
+  direção declarada — a Akemi cresce em Rust a partir daqui, e o Python
+  existente encolhe em importância relativa a cada entrega, sem ninguém
+  precisar parar o produto para reescrever o passado.
+- **Rust assume a fundação e tudo que é novo:** instalador e binário
+  único, corpo e protocolo aberto de corpo (seção 5.10), áudio e tempo
+  real, segurança/permissões, desempenho e consumo — e qualquer capacidade
+  nova do núcleo. É a camada que precisa ser rápida, estável e instalável
+  em qualquer lugar — inclusive, no limite, no corpo fino.
+- **"Necessário em Python" tem critério, não é gosto.** Python novo só
+  entra quando pelo menos um destes é verdade, declarado no PR:
+  1. **Biblioteca de IA sem equivalente maduro em Rust** — o recurso
+     depende de ecossistema que hoje só existe bem em Python, e esperar o
+     equivalente custaria a entrega.
+  2. **Plugin/extensão de contribuidor** — a porta de entrada de quem vem
+     de fora continua fácil; extensão da comunidade não é obrigada a nascer
+     em Rust para existir.
+  3. **Prototipagem descartável** — experimento para responder uma pergunta
+     ("isso funciona?"), com prazo para virar Rust se provar valor ou ser
+     apagado se não provar. Protótipo que fica sem decisão vira dívida.
+  Fora desses casos, "é mais rápido em Python" não é justificativa: é
+  exatamente a inércia que a regra existe para quebrar.
+- **O Python que já existe fica, sem vergonha e sem crescer.** Os 734
+  testes verdes e a lógica provada de atenção/memória/voz continuam
+  valendo; manutenção e correção de bug neles são trabalho legítimo. O que
+  não acontece é recurso novo do núcleo nascer ali por hábito.
+- **Fronteira para o Python não voltar a crescer por inércia:**
+  - **Contrato versionado** entre núcleo Rust e camada Python: tipos,
+    eventos e permissões definidos uma vez, testados dos dois lados.
+    Python chama o núcleo pela fronteira, nunca por atalho interno.
+  - **Python não ganha responsabilidade nova do núcleo.** Se um módulo
+    Python precisa crescer para um recurso novo, esse é o sinal de que o
+    recurso nasce em Rust e o módulo Python só expõe o que já tinha.
+  - **Revisão cobra a regra:** PR com código Python novo declara qual dos
+    três critérios de necessidade ele atende; sem critério, o pedido é
+    refazer em Rust. Vale para o mantenedor também — regra que não vale
+    para o dono não é regra.
+  - **Estrangulamento oportunista:** quando um módulo Python existente
+    virar gargalo medido (latência, consumo, instalação que quebra, corpo
+    novo que ele não alcança) ou for mexido fundo por outro motivo, ele
+    migra para Rust com os testes acompanhando e o comportamento antigo
+    como oráculo. Sem calendário de migração e sem big bang.
 - **O que nunca migra por moda:** lógica de persona, memória e atenção que
-  já está provada e muda toda semana; integração com API que muda sem
-  aviso; qualquer coisa cuja única justificativa seja "Rust é melhor".
-  Linguagem principal é direção do núcleo, não religião do repositório.
+  já está provada e muda toda semana, enquanto não for gargalo; integração
+  com API que muda sem aviso, enquanto o critério de necessidade valer;
+  qualquer coisa cuja única justificativa seja "Rust é melhor". Linguagem
+  principal é direção de crescimento, não religião do repositório.
 
 **Impacto no roadmap:** a Fase 0 **não espera** a migração — release
 instalável e confiável primeiro, com o que já funciona, porque produto que
@@ -686,10 +723,11 @@ corpo (seção 5.10) já aguenta ele sem remendo:
   dependência emocional desenhada.
 - Não abrir dez integrações novas antes de a instalação e o uso diário
   estarem redondos para estranhos; integração demais é suporte demais.
-- Não reescrever em outra linguagem por esporte nem em big bang: Rust é a
-  linguagem principal do núcleo por estrangulamento (seção 5.12), Python
-  segue como camada de extensão e prototipagem; módulo só migra com ganho
-  medido e testes acompanhando.
+- Não reescrever em outra linguagem por esporte nem em big bang, e não
+  deixar o Python crescer por inércia: código novo nasce em Rust, Python
+  só onde é necessário pelos critérios da seção 5.12 (biblioteca de IA sem
+  equivalente maduro, plugin de contribuidor, protótipo descartável);
+  módulo existente só migra com ganho medido e testes acompanhando.
 - Não monetizar o núcleo nunca: sustentabilidade vem de doação, suporte,
   hospedagem opcional e serviços — nunca de fechar recurso essencial atrás
   de assinatura. Se um dia houver serviço pago opcional, sair dele não pode
