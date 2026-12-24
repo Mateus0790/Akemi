@@ -467,6 +467,131 @@ engenharia, e não coleção de ports:
 - Corpo revogado perde acesso na hora; segredo não mora em corpo fino, e
   nenhum corpo guarda a memória inteira sem necessidade.
 
+### 5.12 Linguagem principal: Rust no núcleo, por estrangulamento — 24/12/2026
+
+O Mateus declarou a direção, nas palavras dele: **"A linguagem principal
+de programação dela to pensando em Rust, já que tende a ser a melhor
+atualmente"**. E esclareceu a regra logo depois: **"Eu não pretendo migrar
+todo código dela ainda pra Rust, mas as coisas novas em Rust, e somente o
+necessário em python"**.
+
+Ou seja, a regra é de **crescimento, não de reescrita**: código novo nasce
+em Rust; Python fica só onde é necessário — o que já existe e funciona, e
+o que o ecossistema de IA/plugins ainda só entrega bem em Python. Sem
+migração total agora. Veredito honesto: **Rust sim, como linguagem
+principal daqui para frente — por crescimento e estrangulamento
+(strangler), nunca por reescrita de uma vez.** "Melhor linguagem" não
+existe no abstrato; existe a linguagem certa para cada gargalo, e os
+gargalos da Akemi apontam para Rust justamente onde ela quer chegar.
+
+**Por que Rust combina com a tese dela:**
+
+- **Um binário só, instalável sem runtime.** Produto open-source para
+  estranho instalar em minutos (Fase 0) pede exatamente isso: baixar,
+  abrir, falar — sem Python, sem venv, sem "instale a versão certa do
+  interpretador". Instalação que não quebra é anti-monopólio na prática.
+- **Performance e previsibilidade para presença contínua e voz em tempo
+  real.** Ela fica ligada o dia todo ouvindo, triando e respondendo em
+  streaming com interrupção: latência estável, sem pausas de coletor de
+  lixo, consumo baixo de CPU/memória/bateria. Presença que pesa no PC é
+  presença que o dono desliga.
+- **Segurança de memória num agente que ouve, vê e um dia age.** Um
+  programa sempre ligado, com microfone, câmera, ações no PC e, no auge,
+  corpo de robô, não pode cair por erro de memória nem virar vetor de
+  ataque por bug de baixo nível. O compilador de Rust cobra na escrita o
+  que outras linguagens cobram em produção.
+- **Cross-platform de verdade e caminho para embarcado.** O mesmo núcleo
+  compila para PC e celular hoje e tem caminho para corpo fino
+  ESP32/microcontrolador (`no_std` onde couber, corpo fino falando com o
+  núcleo) — é a linguagem da expansão de corpos da seção 5.10, não só do
+  desktop.
+- **Ecossistema de áudio e IA local crescendo:** captura/streaming de
+  áudio, inferência local (bindings de llama.cpp/whisper, runtimes ONNX),
+  rede e concorrência assíncrona maduras. Não é o ecossistema de IA do
+  Python, mas já cobre o que o núcleo precisa sem depender de nuvem.
+
+**Custos e riscos reais, sem romantizar:**
+
+- **Velocidade de desenvolvimento e ecossistema de IA/ML são mais fortes
+  em Python.** Prototipar comportamento, testar provider novo, mexer em
+  prompt e memória é mais rápido em Python, e é lá que a pesquisa de IA
+  publica primeiro. Rust cobra mais tempo por recurso, principalmente no
+  começo e em código de "cola" com APIs que mudam toda semana.
+- **Contribuidor open-source encontra mais Python que Rust.** A régua da
+  Fase 4 — alguém de fora abrir o primeiro PR útil só com a documentação —
+  fica mais alta se tudo for Rust. Fechar a porta de entrada em nome da
+  linguagem ideal também é uma forma de monopólio, só que de contribuidor.
+- **Reescrever o que já funciona é caro e pode matar o produto.** São 734
+  testes verdes e uma lógica de atenção/memória/voz validada na v0.2.0.
+  Big bang de reescrita congela a Fase 0, joga fora comportamento já
+  provado e troca um produto pausado por um produto em obra — o cemitério
+  clássico de projeto pessoal.
+- **Rust não resolve gargalo que não é de linguagem.** Se o problema é
+  instalação, painel feio, provider que falha ou ela falando demais,
+  trocar a linguagem não conserta nada. Migração sem gargalo medido é
+  moda, não engenharia.
+
+**Estratégia: código novo em Rust, Python só no necessário.**
+
+- **A regra padrão é Rust.** Recurso novo, módulo novo, corpo novo,
+  ferramenta do núcleo: nasce em Rust. Não é preferência estética, é a
+  direção declarada — a Akemi cresce em Rust a partir daqui, e o Python
+  existente encolhe em importância relativa a cada entrega, sem ninguém
+  precisar parar o produto para reescrever o passado.
+- **Rust assume a fundação e tudo que é novo:** instalador e binário
+  único, corpo e protocolo aberto de corpo (seção 5.10), áudio e tempo
+  real, segurança/permissões, desempenho e consumo — e qualquer capacidade
+  nova do núcleo. É a camada que precisa ser rápida, estável e instalável
+  em qualquer lugar — inclusive, no limite, no corpo fino.
+- **"Necessário em Python" tem critério, não é gosto.** Python novo só
+  entra quando pelo menos um destes é verdade, declarado no PR:
+  1. **Biblioteca de IA sem equivalente maduro em Rust** — o recurso
+     depende de ecossistema que hoje só existe bem em Python, e esperar o
+     equivalente custaria a entrega.
+  2. **Plugin/extensão de contribuidor** — a porta de entrada de quem vem
+     de fora continua fácil; extensão da comunidade não é obrigada a nascer
+     em Rust para existir.
+  3. **Prototipagem descartável** — experimento para responder uma pergunta
+     ("isso funciona?"), com prazo para virar Rust se provar valor ou ser
+     apagado se não provar. Protótipo que fica sem decisão vira dívida.
+  Fora desses casos, "é mais rápido em Python" não é justificativa: é
+  exatamente a inércia que a regra existe para quebrar.
+- **O Python que já existe fica, sem vergonha e sem crescer.** Os 734
+  testes verdes e a lógica provada de atenção/memória/voz continuam
+  valendo; manutenção e correção de bug neles são trabalho legítimo. O que
+  não acontece é recurso novo do núcleo nascer ali por hábito.
+- **Fronteira para o Python não voltar a crescer por inércia:**
+  - **Contrato versionado** entre núcleo Rust e camada Python: tipos,
+    eventos e permissões definidos uma vez, testados dos dois lados.
+    Python chama o núcleo pela fronteira, nunca por atalho interno.
+  - **Python não ganha responsabilidade nova do núcleo.** Se um módulo
+    Python precisa crescer para um recurso novo, esse é o sinal de que o
+    recurso nasce em Rust e o módulo Python só expõe o que já tinha.
+  - **Revisão cobra a regra:** PR com código Python novo declara qual dos
+    três critérios de necessidade ele atende; sem critério, o pedido é
+    refazer em Rust. Vale para o mantenedor também — regra que não vale
+    para o dono não é regra.
+  - **Estrangulamento oportunista:** quando um módulo Python existente
+    virar gargalo medido (latência, consumo, instalação que quebra, corpo
+    novo que ele não alcança) ou for mexido fundo por outro motivo, ele
+    migra para Rust com os testes acompanhando e o comportamento antigo
+    como oráculo. Sem calendário de migração e sem big bang.
+- **O que nunca migra por moda:** lógica de persona, memória e atenção que
+  já está provada e muda toda semana, enquanto não for gargalo; integração
+  com API que muda sem aviso, enquanto o critério de necessidade valer;
+  qualquer coisa cuja única justificativa seja "Rust é melhor". Linguagem
+  principal é direção de crescimento, não religião do repositório.
+
+**Impacto no roadmap:** a Fase 0 **não espera** a migração — release
+instalável e confiável primeiro, com o que já funciona, porque produto que
+estranho instala vale mais que arquitetura perfeita sem usuário. O núcleo
+Rust entra como **fundação da expansão de corpos** e da instalação sem
+runtime, crescendo por estrangulamento conforme as fases avançam: primeiro
+o binário/instalador e o protocolo de corpo, depois áudio/tempo real,
+depois o que o uso medir. Se um dia o Python sumir do caminho crítico, que
+seja porque cada pedaço foi estrangulado com ganho provado — não porque
+alguém declarou uma reescrita.
+
 ## 6. Segurança — o que ela nunca faz
 
 - Nunca executa ação a partir de conteúdo de fora (chat, tela, áudio de
@@ -505,7 +630,10 @@ padrão.
 **Pronto quando:** uma pessoa que nunca viu o repo baixa a release, instala,
 fala "Akemi" e ela responde em voz — sem assinar nada da Akemi, sem abrir
 arquivo de configuração e sem pedir ajuda; e consegue trocar de modelo ou
-provedor depois sem perder a Akemi dela.
+provedor depois sem perder a Akemi dela. A Fase 0 não espera a migração
+para Rust (seção 5.12): release instalável primeiro com o que já funciona;
+o núcleo Rust entra por estrangulamento como fundação da instalação sem
+runtime e da expansão de corpos.
 
 ### Fase 1 — Presença que não irrita, para qualquer dono
 
@@ -595,8 +723,11 @@ corpo (seção 5.10) já aguenta ele sem remendo:
   dependência emocional desenhada.
 - Não abrir dez integrações novas antes de a instalação e o uso diário
   estarem redondos para estranhos; integração demais é suporte demais.
-- Não reescrever em outra linguagem por esporte; Rust onde mede ganho, Python
-  onde itera rápido.
+- Não reescrever em outra linguagem por esporte nem em big bang, e não
+  deixar o Python crescer por inércia: código novo nasce em Rust, Python
+  só onde é necessário pelos critérios da seção 5.12 (biblioteca de IA sem
+  equivalente maduro, plugin de contribuidor, protótipo descartável);
+  módulo existente só migra com ganho medido e testes acompanhando.
 - Não monetizar o núcleo nunca: sustentabilidade vem de doação, suporte,
   hospedagem opcional e serviços — nunca de fechar recurso essencial atrás
   de assinatura. Se um dia houver serviço pago opcional, sair dele não pode
