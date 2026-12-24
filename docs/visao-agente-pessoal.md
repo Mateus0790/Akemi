@@ -1,13 +1,35 @@
-# Akemi — visão: o melhor agente pessoal possível para o Mateus
+# Akemi — visão: produto open-source, o melhor agente pessoal possível
 
 Documento de visão e arquitetura, escrito em 24/12/2026 a pedido do Mateus:
 "pense bastante como a akemi deve funcionar já que ela é pra ser um melhor
 agente pessoal possível".
 
 Base: o que a Akemi já é na v0.2.0 (README e `docs/ARCHITECTURE.md` do repo),
-o contexto real do Mateus e o que já existe ao redor dela. Nada aqui é
-genérico de propósito: agente pessoal bom é o que encaixa na vida de uma
-pessoa específica.
+o contexto real do Mateus e o que já existe ao redor dela.
+
+## Decisão registrada — 24/12/2026
+
+O Mateus decidiu em 24/12/2026: **"Akemi: produto open-source pra outros"**.
+O trabalho número um dela nos próximos 30 dias é virar produto open-source
+para outras pessoas usarem — não só presença pessoal no PC dele, nem
+live/VTuber primeiro.
+
+O que isso muda:
+
+- **Sucesso muda de definição:** outra pessoa instala, configura sem ler
+  manual, usa uma semana e continua usando. Não basta funcionar na máquina
+  do Mateus, com o Mateus por perto para consertar.
+- **O Mateus vira usuário nº 1 e mantenedor**, não o único usuário: o uso
+  dele continua sendo o teste mais honesto, mas toda decisão de produto é
+  julgada também pela pergunta "um estranho consegue isso sozinho?".
+- **Instalação, documentação, releases e suporte viram trabalho de
+  produto**, não enfeite: assistente visual de instalação, um provider
+  padrão que funciona, painel bonito, docs de usuário e de contribuidor,
+  FAQ e canal de feedback/issues entram no caminho crítico.
+- **Live/VTuber sai do caminho crítico** e vira fase posterior; integrações
+  demais e minijogos continuam fora.
+- A tese de presença contínua e os cinco princípios não mudam — eles são o
+  produto. O que muda é para quem eles precisam funcionar sem ajuda.
 
 ---
 
@@ -45,7 +67,10 @@ O trabalho dela, que Tony/Claude/GPT não fazem:
 
 ## 2. Para quem ela existe
 
-Para o Mateus, primeiro e acima de tudo. Ele:
+Para outras pessoas usarem — com o Mateus como usuário nº 1 e mantenedor.
+O perfil de referência continua sendo ele, porque produto de agente pessoal
+desenhado para "todo mundo" não encaixa em ninguém; mas cada escolha precisa
+sobreviver a um estranho instalando sozinho. Ele:
 
 - conversa em pt-BR, com instruções curtas e vereditos curtos sobre proposta
   concreta ("Curti n", "Vai fazendo ai", "Ent ta bom");
@@ -66,9 +91,11 @@ ela morre igual às outras ferramentas cruas. Se ela falar demais, ele desliga
 o som. Se ela agir sem contar, ele perde a confiança. O desenho inteiro
 abaixo nasce disso.
 
-Ser open-source e servir para outras pessoas é bem-vindo como efeito
-colateral — nunca como objetivo que atrase o uso diário dele. Produto vem
-depois de ela ser indispensável para um usuário só.
+Ser open-source para outros é o objetivo declarado dos próximos 30 dias.
+Isso não afrouxa o padrão acima — endurece: se o Mateus, que conhece o
+código, precisa de manual ou de arquivo editado na mão, um estranho desiste
+na instalação. O uso diário dele é o laboratório; a régua de pronto é o
+estranho que instala, usa uma semana e continua.
 
 ## 3. Os cinco princípios
 
@@ -300,70 +327,90 @@ ela aponta o conflito em vez de escolher escondido.
 - Código e ferramentas rodam com o menor privilégio possível; ação no PC é
   lista permitida, não shell livre disfarçado.
 
-## 7. Roadmap em fases curtas e testáveis
+## 7. Roadmap de produto em fases curtas e testáveis
 
-Cada fase só está pronta quando ele consegue **ver** a diferença no uso
-diário. Nada de fase de três meses sem entrega.
+Cada fase só está pronta quando **um estranho** consegue ver a diferença
+usando sozinho, sem o Mateus por perto. Nada de fase de três meses sem
+entrega, e nada de recurso novo antes de a porta de entrada funcionar.
 
-### Fase 0 — Ela volta a ligar e não quebra (fundação)
+### Fase 0 — Release instalável e confiável (fundação de produto)
 
-Testes rodando, CI verde, instalação que funciona sem ler manual, padrão de
-provider/voz que acende de primeira, painel mínimo bonito com pausar e
-estado. **Pronto quando:** ele instala, fala "Akemi" e ela responde em voz,
-e no dia seguinte ela continua de pé sem ele ter mexido em arquivo nenhum.
+Testes e CI verdes, versionamento com changelog e release no GitHub,
+licença Apache em texto canônico detectável, instalação em minutos com
+assistente visual — sem editar `.env` na mão —, um provider padrão que
+funciona de primeira com troca fácil depois, e painel bonito mínimo com
+estado, pausar e custo do dia. Privacidade e custo explicados na tela
+durante a instalação: o que fica local, o que vai para a nuvem, teto
+diário, telemetria só opt-in e desligada por padrão.
+**Pronto quando:** uma pessoa que nunca viu o repo baixa a release, instala,
+fala "Akemi" e ela responde em voz — sem abrir arquivo de configuração e
+sem pedir ajuda.
 
-### Fase 1 — Presença que não irrita (o menor passo que muda o dia)
+### Fase 1 — Presença que não irrita, para qualquer dono
 
 Orçamento de interrupção, resumo do dia em voz/painel (o que ela fez, o que
-segurou, o que espera decisão), registro legível de ações e custo do dia.
-**Pronto quando:** uma semana de uso sem ele querer desligar o som — e ele
-consegue responder "o que você fez hoje?" só ouvindo o resumo.
+segurou, o que espera decisão), registro legível de ações e custo do dia,
+com os limites ajustáveis no painel. Documentação de usuário curta e FAQ
+com as dúvidas reais da instalação.
+**Pronto quando:** um usuário de fora passa uma semana com ela ligada sem
+querer desligar o som — e consegue responder "o que você fez hoje?" só
+ouvindo o resumo.
 
-### Fase 2 — Porteira da vida dele (filtro de atenção aplicado)
+### Fase 2 — Porteira da atenção com segurança para terceiros
 
-Secretária e notificações filtradas pelo critério dele (mensagem de verdade
-sim, reel não), recados com urgência real, vigias que ele pedir ("me avisa
-quando o render terminar / quando postar / quando chegar resposta").
-**Pronto quando:** ele para de abrir app para checar se aconteceu algo — ela
-conta, e só o que importa.
+Notificações e secretária filtradas pelo critério do dono, recados com
+urgência real e vigias sob pedido, com permissões explícitas por integração
+e o contrato de segurança visível: segredos só no cofre/`.env` local, ação
+a partir de conteúdo de fora nunca, gastar/publicar/mandar mensagem como o
+dono só com aprovação ou regra prévia escrita.
+**Pronto quando:** o usuário para de abrir app para checar se aconteceu
+algo — e consegue auditar, no painel, tudo que ela fez em nome dele.
 
-### Fase 3 — Memória de convivência que ele confia
+### Fase 3 — Memória de convivência que um estranho confia
 
 Fatos com fonte e data, "o que você lembra de mim?" com corrigir/esquecer,
-planos com data que ela acompanha sem cobrar, leitura/escrita do cérebro
-compartilhado do Notion sem duplicar. **Pronto quando:** ela retoma um
-assunto de dias atrás corretamente, sem ele reexplicar, e nunca inventa
-lembrança — quando não sabe, diz que não sabe.
+planos com data acompanhados sem cobrar, exportar/apagar a memória em um
+clique. Integração com cérebro compartilhado (Notion) como opção, não
+dependência: quem não usa Notion tem a experiência completa.
+**Pronto quando:** ela retoma um assunto de dias atrás corretamente, sem
+reexplicação, nunca inventa lembrança — e o usuário consegue apagar tudo
+que ela sabe dele sem tocar em arquivo.
 
-### Fase 4 — Orquestradora dos outros agentes
+### Fase 4 — Contribuidor consegue entrar (open-source de verdade)
 
-Delegar para Tony/Claude/GPT com contexto pronto, acompanhar pelo modo
-Casca/MCP, trazer resultado resumido em voz e registrar decisão no Notion.
-**Pronto quando:** ele pede por voz uma tarefa de verdade ("vê se o vídeo de
-hoje postou e me conta") e recebe a resposta certa sem tocar no teclado.
+Documentação de contribuidor, exemplos de extensão/ferramenta, guia de
+arquitetura curto, issues organizadas com canal de feedback, releases
+regulares com changelog legível e critério público do que entra ou não.
+**Pronto quando:** alguém de fora abre o primeiro PR útil seguindo só a
+documentação, e um usuário relata problema por issue e recebe resposta com
+versão corrigida em release.
 
-### Fase 5 — Presença pública, se ele quiser (live/VTuber)
+### Fase 5 — Presença pública (live/VTuber), fora do caminho crítico
 
 Chat da live com a mesma porteira, avatar bem acabado, clipes e chamada.
-Só depois de ela ser indispensável no privado. **Pronto quando:** uma live
-inteira com ela respondendo chat sem ele precisar moderar a assistente.
+Só depois de o produto ser indispensável no privado para usuários reais.
+**Pronto quando:** uma live inteira com ela respondendo chat sem o dono
+precisar moderar a assistente.
 
 ### O que NÃO fazer
 
 - Não competir com modelo de nuvem em inteligência bruta nem prometer isso.
 - Não transformar personalidade em produto: sem "consciência", sem ciúme, sem
   dependência emocional desenhada.
-- Não abrir dez integrações novas antes de as atuais serem usadas todo dia.
+- Não abrir dez integrações novas antes de a instalação e o uso diário
+  estarem redondos para estranhos; integração demais é suporte demais.
 - Não reescrever em outra linguagem por esporte; Rust onde mede ganho, Python
   onde itera rápido.
-- Não monetizar nem divulgar antes de ela sobreviver um mês de uso diário
-  dele sem manutenção manual.
-- Não deixar o open-source mandar no roadmap: issue de estranho não passa na
-  frente do uso do dono.
+- Não monetizar antes de existir usuário de fora usando toda semana;
+  open-source primeiro prova valor, depois se discute modelo.
+- Não deixar o gosto do mantenedor atropelar o estranho: recurso que só o
+  Mateus entende não entra no caminho feliz de ninguém.
+- Minijogos e live/VTuber não voltam ao caminho crítico sem decisão nova.
 
 ## 8. Como saber se está funcionando
 
-- Ele deixa ela ligada. Métrica número um, sem romantizar.
+- Estranho instala sozinho, usa uma semana e continua. Métrica número um,
+  sem romantizar — e o Mateus, usuário nº 1, deixa ela ligada também.
 - Interrupções espontâneas por dia: poucas, e a maioria útil quando ele
   avalia depois.
 - Perguntas que ela responde sem ele repetir contexto.
@@ -371,15 +418,15 @@ inteira com ela respondendo chat sem ele precisar moderar a assistente.
 - Custo por dia dentro do teto, sem surpresa no fim do mês.
 - Vereditos curtos dele virando ajuste em um dia, não em uma release.
 
-## 9. A primeira decisão do Mateus
+## 9. A decisão tomada — e o próximo passo
 
-**Qual é o trabalho número um da Akemi nos próximos 30 dias?**
+**Decidido em 24/12/2026: produto open-source para outros** (registro no
+topo deste documento). Presença diária no PC do Mateus continua sendo o
+laboratório e live/VTuber vira fase posterior; o caminho crítico dos
+próximos 30 dias é a Fase 0 virando release que um estranho instala sozinho.
 
-A recomendação deste documento: **presença diária no PC dele** (fases 0–2),
-porque é o que nenhum outro agente faz e o que decide se ela fica ligada.
-As alternativas reais são: focar em live/VTuber primeiro, ou focar em virar
-produto open-source para outros. As três usam a mesma base, mas a ordem muda
-tudo: o que se constrói, o que se mata e o que conta como pronto.
-
-Decidido isso, o resto é execução em fases curtas, com ele julgando cada
-entrega pelo uso — do jeito que ele já trabalha.
+Próximo passo concreto de produto: fechar a Fase 0 — testes/CI verdes,
+assistente visual de instalação sem editar `.env`, provider padrão que
+acende de primeira, licença Apache detectável, changelog e primeira
+release no GitHub — e colocar essa release na mão de uma pessoa de fora
+para instalar sem ajuda. O que ela travar é o backlog real da Fase 1.
