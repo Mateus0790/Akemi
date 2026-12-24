@@ -37,11 +37,35 @@ logger = structlog.get_logger()
 
 MIN_TOKEN_LEN = 16
 
+# Tokens de exemplo dos arquivos do projeto: conhecidos por qualquer pessoa
+# que leu o repositório. Subir com um deles é subir sem senha.
+PLACEHOLDER_TOKENS = {
+    "troque-por-um-segredo-longo",
+    "troque-por-um-segredo",
+    "troque-esta-senha",
+    "change-me",
+    "changeme",
+}
+
+
+def validate_token(token: str) -> str:
+    """Devolve o problema do token, ou "" se ele pode subir o servidor."""
+    token = (token or "").strip()
+    if len(token) < MIN_TOKEN_LEN:
+        return f"AKEMI_TOKEN precisa de pelo menos {MIN_TOKEN_LEN} caracteres"
+    if token.lower() in PLACEHOLDER_TOKENS or token.lower().startswith("troque"):
+        return (
+            "AKEMI_TOKEN ainda é o valor de exemplo (TROQUE-...), que qualquer "
+            "pessoa conhece. Gere um segredo seu: "
+            'python -c "import secrets; print(secrets.token_urlsafe(24))"'
+        )
+    return ""
+
 
 class AkemiServer:
     def __init__(self, akemi: Akemi, link: BodyLink, token: str) -> None:
-        if len(token) < MIN_TOKEN_LEN:
-            raise ValueError(f"AKEMI_TOKEN precisa de pelo menos {MIN_TOKEN_LEN} caracteres")
+        if problem := validate_token(token):
+            raise ValueError(problem)
         self.akemi = akemi
         self.link = link
         self._token = token.encode()
@@ -248,12 +272,8 @@ def main() -> None:
 
     settings = Settings()
     configure_logging(settings.log_level, settings.log_json)
-    if len(settings.akemi_token) < MIN_TOKEN_LEN:
-        print(
-            "Defina AKEMI_TOKEN (pelo menos 16 caracteres) no .env ou no Docker. Gere um com:\n"
-            '  python -c "import secrets; print(secrets.token_urlsafe(24))"',
-            file=sys.stderr,
-        )
+    if problem := validate_token(settings.akemi_token):
+        print(f"{problem}\nDefina AKEMI_TOKEN no .env ou no Docker.", file=sys.stderr)
         raise SystemExit(2)
     try:
         asyncio.run(run(settings))

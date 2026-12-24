@@ -19,7 +19,7 @@ services:
       # Memória, humor e estado. Sobrevive a atualizações do container.
       - /DATA/AppData/akemi:/app/data
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8765/saude || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/saude', timeout=4)"]
       interval: 30s
       timeout: 10s
       retries: 3

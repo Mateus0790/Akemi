@@ -38,6 +38,34 @@ PROTOCOL_VERSION = "2025-06-18"
 CLIENT_INFO = {"name": "akemi", "version": "0.2.0"}
 MAX_LINE = 16 * 1024 * 1024  # listas de ferramentas podem ser grandes
 
+# Variáveis do sistema que um servidor stdio pode herdar. Tudo o resto do
+# ambiente da Akemi (chaves de API, tokens, .env carregado) NÃO vai para o
+# processo filho: servidor MCP é código de fora e só recebe o que o dono
+# declarou no "env" daquele servidor no mcp.json.
+_BASE_ENV_VARS = (
+    "PATH", "PATHEXT", "SystemRoot", "WINDIR", "ComSpec",
+    "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
+    "LANG", "LC_ALL", "TZ",
+)
+
+
+def child_env(declared: dict[str, str] | None = None,
+              environ: dict[str, str] | None = None) -> dict[str, str]:
+    """Ambiente mínimo do servidor stdio: base do sistema + o declarado.
+
+    ``declared`` é o ``env`` daquele servidor no mcp.json (já expandido):
+    se o dono declarou ``{"GITHUB_TOKEN": "${GITHUB_TOKEN}"}``, aquele token
+    vai — porque ele pediu, para aquele servidor. Nenhuma outra chave da
+    Akemi vaza por herança.
+    """
+    source = os.environ if environ is None else environ
+    env = {k: source[k] for k in _BASE_ENV_VARS if k in source}
+    # O MCP fala UTF-8; sem isto um servidor Python no Windows usa cp1252.
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    env.setdefault("PYTHONUTF8", "1")
+    env.update(declared or {})
+    return env
+
 
 class MCPError(RuntimeError):
     """O servidor MCP não respondeu, recusou ou a ferramenta deu erro."""
@@ -168,9 +196,10 @@ class StdioConnection(Connection):
         return found
 
     async def start(self) -> None:
-        # O MCP fala UTF-8. Servidores em Python no Windows usariam a página de código
-        # do sistema (cp1252) no stdio sem isto; quem configurou o servidor ainda manda.
-        env = {"PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", **os.environ, **self.env}
+        # Ambiente mínimo: o servidor NÃO herda o ambiente inteiro da Akemi
+        # (chaves de API e tokens ficariam visíveis para código de fora).
+        # Só a base do sistema + o "env" declarado para este servidor.
+        env = child_env(self.env)
         kwargs: dict[str, Any] = {}
         if sys.platform == "win32":  # sem janela de console piscando para cada servidor
             import subprocess

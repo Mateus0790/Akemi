@@ -20,10 +20,25 @@ class ProviderError(RuntimeError):
     pass
 
 
+@dataclass(slots=True)
+class TokenUsage:
+    """Uso de uma chamada. ``estimated`` = o provedor não informou usage."""
+
+    input_tokens: int = 0
+    output_tokens: int = 0
+    estimated: bool = False
+
+    @property
+    def total(self) -> int:
+        return self.input_tokens + self.output_tokens
+
+
 class LLMProvider(abc.ABC):
     """Todo provedor implementa ``complete``; ``stream`` tem fallback padrão."""
 
     name: str = "base"
+    # Uso da última chamada, quando o provedor informa (ver brain/cost.py).
+    last_usage: TokenUsage | None = None
 
     @abc.abstractmethod
     async def complete(

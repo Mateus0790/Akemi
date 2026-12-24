@@ -29,6 +29,7 @@ from xml.etree import ElementTree
 
 import structlog
 
+from akemi.brain.cost import origem
 from akemi.brain.providers.base import LLMProvider, Message, ProviderError
 from akemi.safety.moderation import CPF_RE, SECRET_RE
 
@@ -355,10 +356,11 @@ class FileAnalyst:
         return blocks[:MAX_CHUNKS]
 
     async def _ask(self, system: str, user: str) -> str:
-        raw = await self.llm.complete(
-            [Message("system", system), Message("user", user)],
-            model=self.model, max_tokens=500, temperature=0.3,
-        )
+        with origem("arquivos"):
+            raw = await self.llm.complete(
+                [Message("system", system), Message("user", user)],
+                model=self.model, max_tokens=500, temperature=0.3,
+            )
         return parse_action_calls(raw)[0]  # nada que veio de arquivo vira ação
 
     async def analyze(self, target: str, question: str = "") -> str:

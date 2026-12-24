@@ -17,6 +17,7 @@ import structlog
 
 from akemi.core.events import Event, Trust
 
+from .cost import origem
 from .providers.base import LLMProvider, Message, ProviderError
 from .state import InnerState
 from .triggers import TriggerRule, TriggerSet
@@ -114,7 +115,8 @@ async def triage(provider: LLMProvider, model: str, observed: str, hint: str, st
         ),
     ]
     try:
-        raw = await provider.complete(msgs, model=model, max_tokens=60, temperature=0.2, json_mode=True)
+        with origem("triagem"):
+            raw = await provider.complete(msgs, model=model, max_tokens=60, temperature=0.2, json_mode=True)
     except ProviderError as exc:
         logger.warning("triage failed", error=str(exc))
         return False

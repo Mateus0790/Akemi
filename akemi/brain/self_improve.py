@@ -37,6 +37,7 @@ import structlog
 from akemi.safety.moderation import _INJECTION_RE, Moderator
 
 from .attention import parse_json_object
+from .cost import origem
 from .persona import Persona
 from .providers.base import LLMProvider, Message, ProviderError
 from .state import is_repeated
@@ -313,10 +314,11 @@ class Evolution:
             '"motivo": "por que, em poucas palavras"}]}'
         )
         try:
-            raw = await llm.complete(
-                [Message("system", persona.system_prompt()), Message("user", prompt)],
-                model=model, max_tokens=400, temperature=0.6, json_mode=True,
-            )
+            with origem("autoevolucao"):
+                raw = await llm.complete(
+                    [Message("system", persona.system_prompt()), Message("user", prompt)],
+                    model=model, max_tokens=400, temperature=0.6, json_mode=True,
+                )
         except ProviderError as exc:
             logger.warning("evolution reflection failed", error=str(exc))
             return []

@@ -258,7 +258,8 @@ async def test_autonomous_evolution_applies_itself_and_tells_the_owner(tmp_path)
             return json.dumps(REFLECTION)
         return "{}" if json_mode else "Oi!"
 
-    akemi, tts, _ = make_akemi(tmp_path, responder, self_improve_min_conversations=1)
+    akemi, tts, _ = make_akemi(tmp_path, responder, self_improve_min_conversations=1,
+                               self_improve_autonomous=True)  # opt-in do dono
     await akemi.start()
     akemi.memory.add_episode("conversa", "Mateus: que tédio esse jogo\nAkemi: bora conversar")
     made = await akemi.evolve()

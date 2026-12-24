@@ -14,6 +14,7 @@ import io
 import numpy as np
 import structlog
 
+from akemi.brain.cost import origem
 from akemi.brain.providers.base import LLMProvider, Message, ProviderError
 
 logger = structlog.get_logger()
@@ -49,9 +50,10 @@ class ScreenDescriber:
         try:
             image = await asyncio.to_thread(encode_jpeg, frame)
             msg = Message("user", DESCRIBE_PROMPT, images=[image])
-            text = await self.provider.complete(
-                [msg], model=self.model, max_tokens=self.max_tokens, temperature=0.2
-            )
+            with origem("visao"):
+                text = await self.provider.complete(
+                    [msg], model=self.model, max_tokens=self.max_tokens, temperature=0.2
+                )
         except (ProviderError, OSError, ValueError) as exc:
             logger.warning("screen description failed", error=str(exc))
             return ""

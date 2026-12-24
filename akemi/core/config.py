@@ -31,6 +31,15 @@ class Settings(BaseSettings):
     deep_provider: ProviderName | None = None  # default = brain_provider
     llm_timeout_s: float = 30.0
     llm_temperature: float = 0.8
+    # Teto de custo do cérebro (docs/CUSTO.md). 0 = sem teto, só registra o
+    # uso por origem. Com teto, live/ocioso/iniciativa cortam em 80%, terceiros
+    # em 95% e a conversa do dono só em 100%.
+    llm_daily_token_limit: int = Field(default=0, ge=0)
+    llm_daily_cost_limit: float = Field(default=0.0, ge=0.0)
+    # Preço do provedor escolhido, por 1 milhão de tokens (na moeda que você
+    # quiser acompanhar). Sem preço, o custo fica 0 e só o teto de tokens vale.
+    llm_input_price_per_1m: float = Field(default=0.0, ge=0.0)
+    llm_output_price_per_1m: float = Field(default=0.0, ge=0.0)
 
     nvidia_api_key: str = ""
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
@@ -56,8 +65,13 @@ class Settings(BaseSettings):
     # --- Identidade portátil, corpos e autoevolução ---
     body_name: str = ""  # nome deste corpo (vazio = nome do computador)
     chip_key: str = ""  # chave para assinar/verificar chips (akemi-chip)
-    self_improve_interval_s: float = 21600.0  # revisão automática (0 = só com /evoluir)
-    self_improve_autonomous: bool = True  # muda sozinha (False = espera /aprovar)
+    # Nasce desligada/opt-in: 0 = só com /evoluir. Para revisão automática,
+    # SELF_IMPROVE_INTERVAL_S=21600 (6 h) — e mesmo assim ela só propõe,
+    # salvo SELF_IMPROVE_AUTONOMOUS=true.
+    self_improve_interval_s: float = 0.0
+    # Nasce desligada/opt-in: autoevolução só muda sozinha se o dono ligar
+    # (SELF_IMPROVE_AUTONOMOUS=true ou pelo painel). Desligada, espera /aprovar.
+    self_improve_autonomous: bool = False
     self_improve_min_conversations: int = 6  # conversas novas para valer a revisão
     # Memória: ela resume os dias antigos (como quem dorme) para o banco não crescer sem fim.
     memory_consolidate_enabled: bool = True  # liga/desliga pelo painel
@@ -78,7 +92,9 @@ class Settings(BaseSettings):
     min_seconds_between_unprompted_speech: float = 60.0
     # Iniciativa (estilo J.A.R.V.I.S.): nos momentos de pensamento ela pode
     # fazer sozinha uma ação da lista abaixo e te contar o que fez.
-    initiative_enabled: bool = True
+    # Nasce desligada/opt-in: presença que não irrita não age sozinha sem o
+    # dono ligar (INITIATIVE_ENABLED=true ou pelo painel).
+    initiative_enabled: bool = False
     initiative_actions: list[str] = [
         "criar_tarefa", "concluir_tarefa", "lembrete", "midia", "volume",
     ]

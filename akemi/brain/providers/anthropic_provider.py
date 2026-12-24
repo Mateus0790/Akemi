@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import httpx
 
-from .base import LLMProvider, Message, ProviderError
+from .base import LLMProvider, Message, ProviderError, TokenUsage
 
 API_VERSION = "2023-06-01"
 
@@ -66,7 +66,14 @@ class AnthropicProvider(LLMProvider):
         try:
             resp = await self._client.post("/messages", json=body)
             resp.raise_for_status()
-            parts = resp.json().get("content", [])
+            data = resp.json()
+            usage = data.get("usage") or {}
+            if usage:
+                self.last_usage = TokenUsage(
+                    input_tokens=int(usage.get("input_tokens") or 0),
+                    output_tokens=int(usage.get("output_tokens") or 0),
+                )
+            parts = data.get("content", [])
             return "".join(p.get("text", "") for p in parts).strip()
         except (httpx.HTTPError, ValueError) as exc:
             raise ProviderError(f"anthropic: {exc}") from exc
