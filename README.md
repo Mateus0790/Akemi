@@ -105,6 +105,10 @@ pip install -e ".[dev]"
 copy .env.example .env   # coloque sua NVIDIA_API_KEY
 ```
 
+> As chaves ficam só no seu `.env` local (ignorado pelo git). Nunca faça
+> commit dele nem cole chave real em README, issue ou PR — nos exemplos,
+> use sempre placeholders como `TROQUE-PELA-SUA-CHAVE`.
+
 ## Conversar pelo terminal
 
 ```powershell
@@ -351,7 +355,7 @@ Para conferir: abra `http://IP-DO-ZIMA:8765/saude` no navegador.
 No `.env` do PC, coloque o mesmo `AKEMI_TOKEN` e o endereço do Zima:
 
 ```
-AKEMI_TOKEN=a-mesma-senha-do-servidor
+AKEMI_TOKEN=TROQUE-PELO-MESMO-TOKEN-DO-SERVIDOR
 SERVER_URL=ws://192.168.0.10:8765
 ```
 
