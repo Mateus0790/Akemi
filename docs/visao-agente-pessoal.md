@@ -1,4 +1,4 @@
-# Akemi — visão: produto open-source, o melhor agente pessoal possível
+# Akemi — visão: agente pessoal open-source, sem monopólio de assinatura
 
 Documento de visão e arquitetura, escrito em 24/12/2026 a pedido do Mateus:
 "pense bastante como a akemi deve funcionar já que ela é pra ser um melhor
@@ -31,19 +31,56 @@ O que isso muda:
 - A tese de presença contínua e os cinco princípios não mudam — eles são o
   produto. O que muda é para quem eles precisam funcionar sem ajuda.
 
+## Objetivo declarado — 24/12/2026
+
+O Mateus declarou o objetivo dele com a Akemi, nas palavras dele:
+**"Meu objetivo com a Akemi, é remover os monopólios de ia onde vai querer
+cobrar uma assinatura"**. E esclareceu logo depois: **"Eu não ligo se a
+pessoa vai querer usar uma chave de API paga"**.
+
+Ou seja, o alvo não é API paga nem nuvem em si — é o **aprisionamento**:
+assinatura obrigatória do agente, conta obrigatória, memória e personalidade
+presas num fornecedor só, recurso essencial atrás de paywall. Usar chave de
+API paga de terceiro é escolha legítima do usuário e não fere o objetivo;
+modelo local, provedor gratuito e API paga são **opções equivalentes de
+primeira classe**, com troca fácil e custo visível, sem a Akemi empurrar
+nenhum deles e sem cobrar pedágio próprio.
+
+Compromissos que nascem disso:
+
+- **Núcleo gratuito e aberto para sempre**, sob licença permissiva: nenhum
+  recurso essencial atrás de paywall, nenhuma versão "premium" do cérebro.
+- **Sem conta obrigatória e sem nuvem obrigatória:** instala e usa sem se
+  cadastrar em serviço da Akemi; se um dia houver serviço opcional, ele é
+  isso — opcional, e sair dele não apaga a Akemi de ninguém.
+- **Roda com modelo local quando o hardware permite** e aceita qualquer
+  provedor/API compatível; trocar de modelo ou provedor não perde memória,
+  personalidade nem configuração. A Akemi do usuário continua sendo dele.
+- **O usuário é dono dos dados, da memória e da configuração**, em formato
+  aberto e exportável. Exportar e sair é direito, não favor — inclusive
+  sair para outro agente.
+- **Honestidade de custo:** modelo local grande exige hardware; API de
+  terceiro pode custar, e isso é custo do provedor escolhido, não
+  assinatura da Akemi. O objetivo é remover o pedágio e o aprisionamento,
+  não fingir que computação é grátis.
+
 ---
 
 ## 1. A tese em uma frase
 
-**A Akemi não é mais um cérebro competindo com Tony stark, Claude e GPT —
-ela é a presença contínua na vida do Mateus: os sentidos, a voz, a atenção
-e a memória do dia a dia no PC e no celular dele, que sabe quando falar,
-quando calar, quando agir sozinha e quando chamar um cérebro maior.**
+**A Akemi é o agente pessoal open-source que quebra o monopólio da
+assinatura: presença contínua na vida do dono — sentidos, voz, atenção e
+memória no PC e no celular — com núcleo gratuito e aberto para sempre, sem
+conta nem nuvem obrigatórias, rodando com modelo local ou com a API que o
+usuário escolher, sem perder memória nem personalidade ao trocar.**
 
 Quem tenta ser "o melhor modelo" perde para a nuvem a cada trimestre. Quem
 é a camada de presença — estar lá, perceber, lembrar, filtrar, falar na hora
 certa — não tem concorrente, porque nenhum dos outros agentes mora no
-computador dele, ouve a call, vê a tela e conhece a rotina.
+computador do dono, ouve a call, vê a tela e conhece a rotina. E quem cobra
+assinatura para liberar o próprio agente cria o aprisionamento que a Akemi
+existe para remover: aqui, o cérebro é substituível, a presença e a memória
+são do usuário.
 
 O trabalho dela, que Tony/Claude/GPT não fazem:
 
@@ -64,6 +101,10 @@ O trabalho dela, que Tony/Claude/GPT não fazem:
    produção pesada, ela não finge ser o melhor modelo: ela prepara o
    contexto, chama Tony/Claude/GPT (via MCP, casca ou cérebro compartilhado
    do Notion), acompanha e traz o resultado de volta em voz, resumido.
+6. **Não aprisionar ninguém.** Nenhuma assinatura, conta ou nuvem da Akemi
+   entre o usuário e a própria assistente. Modelo local, provedor gratuito
+   e API paga são caminhos equivalentes; trocar é um ajuste, não uma
+   migração com perda.
 
 ## 2. Para quem ela existe
 
@@ -91,7 +132,8 @@ ela morre igual às outras ferramentas cruas. Se ela falar demais, ele desliga
 o som. Se ela agir sem contar, ele perde a confiança. O desenho inteiro
 abaixo nasce disso.
 
-Ser open-source para outros é o objetivo declarado dos próximos 30 dias.
+Ser open-source para outros, sem monopólio de assinatura, é o objetivo
+declarado dos próximos 30 dias.
 Isso não afrouxa o padrão acima — endurece: se o Mateus, que conhece o
 código, precisa de manual ou de arquivo editado na mão, um estranho desiste
 na instalação. O uso diário dele é o laboratório; a régua de pronto é o
@@ -134,7 +176,10 @@ e conversa, modelo profundo só quando vale — e ela sabe quanto gastou hoje.
 Teto diário configurável; ao aproximar do teto, ela degrada com elegância
 (voz local, modelo menor, menos pensamento ocioso) e avisa. Nunca gastar
 sem aprovação continua valendo para qualquer compra, assinatura ou API paga
-nova.
+nova. E custo visível não é purismo: se o usuário escolhe uma API paga,
+ótimo — ela mostra quanto está custando e deixa trocar quando ele quiser,
+sem empurrar provedor nenhum e sem cobrar pedágio próprio por cima. O que
+ela nunca faz é transformar o próprio núcleo em assinatura.
 
 ### 3.5 Personalidade com função, não brinquedo
 
@@ -193,9 +238,12 @@ acaso é divertida, não uma personagem que por acaso ajuda.
   escolher **um corpo móvel** e um caminho principal, e congelar o outro.
   Manutenção dividida é onde projeto pessoal morre.
 - **Providers demais**: NVIDIA, OpenAI, Anthropic, Ollama, llama.cpp, Fish,
-  ElevenLabs, Kokoro, Piper. Manter a abstração, mas com **um padrão que
-  funciona sem pensar** e troca automática por falha/custo — não uma matriz
-  que ele precisa administrar.
+  ElevenLabs, Kokoro, Piper. Manter a abstração — ela é a liberdade de
+  escolha que o objetivo pede — mas com **um padrão que funciona sem
+  pensar**, runtimes locais abertos e APIs compatíveis como cidadãos de
+  primeira classe, e troca fácil (automática por falha, manual por vontade)
+  sem perder memória nem persona — não uma matriz que ele precisa
+  administrar.
 
 ### Mata (ou congela sem culpa)
 
@@ -292,13 +340,19 @@ pausar, aprovar, perguntar). Estado e memória são do núcleo; corpo novo
 entra com token e pode ser revogado. Sem PC, ela degrada para secretária e
 lembrete — útil, sem fingir que percebe o que não percebe.
 
-### 5.8 Modelo local vs. nuvem
+### 5.8 Modelo local, API paga e provedor gratuito — sem pedágio
 
-Regra simples: **local para perceber e triar, nuvem para pensar e falar
-bonito, delegação para trabalhar pesado.** Troca de provedor é
-infraestrutura dela, não decisão diária dele: falha ou teto de custo troca
-sozinha e conta depois. A identidade dela não mora em nenhum modelo — mora
-na persona, na memória e no estado, o chip.
+Regra simples: **local para perceber e triar, modelo maior para pensar e
+falar bonito, delegação para trabalhar pesado** — e "modelo maior" pode ser
+local, gratuito ou API paga, conforme o hardware e a vontade do dono.
+Reflexo e triagem locais, modelos abertos pequenos/médios locais quando o
+hardware permite, nuvem opcional e substituível, cache e teto de custo
+segurando a conta de quem escolhe API. Troca de provedor é infraestrutura
+dela, não decisão diária dele: falha ou teto de custo troca sozinha e conta
+depois; vontade do usuário troca em um ajuste, sem perder memória,
+personalidade nem configuração. A identidade dela não mora em nenhum
+modelo — mora na persona, na memória e no estado, o chip, em formato
+aberto e exportável.
 
 ### 5.9 Conversa com os outros agentes
 
@@ -336,15 +390,19 @@ entrega, e nada de recurso novo antes de a porta de entrada funcionar.
 ### Fase 0 — Release instalável e confiável (fundação de produto)
 
 Testes e CI verdes, versionamento com changelog e release no GitHub,
-licença Apache em texto canônico detectável, instalação em minutos com
-assistente visual — sem editar `.env` na mão —, um provider padrão que
-funciona de primeira com troca fácil depois, e painel bonito mínimo com
-estado, pausar e custo do dia. Privacidade e custo explicados na tela
-durante a instalação: o que fica local, o que vai para a nuvem, teto
-diário, telemetria só opt-in e desligada por padrão.
+licença permissiva em texto canônico detectável, instalação em minutos com
+assistente visual — sem editar `.env` na mão e **sem criar conta nem assinar
+nada da Akemi**. O instalador detecta o hardware e recomenda o caminho
+viável: modelo local aberto quando a máquina aguenta, ou conectar uma API
+compatível — gratuita ou paga, escolha do usuário, custo estimado na tela.
+Painel bonito mínimo com estado, pausar e custo do dia. Privacidade e custo
+explicados na tela durante a instalação: o que fica local, o que vai para o
+provedor escolhido, teto diário, telemetria só opt-in e desligada por
+padrão.
 **Pronto quando:** uma pessoa que nunca viu o repo baixa a release, instala,
-fala "Akemi" e ela responde em voz — sem abrir arquivo de configuração e
-sem pedir ajuda.
+fala "Akemi" e ela responde em voz — sem assinar nada da Akemi, sem abrir
+arquivo de configuração e sem pedir ajuda; e consegue trocar de modelo ou
+provedor depois sem perder a Akemi dela.
 
 ### Fase 1 — Presença que não irrita, para qualquer dono
 
@@ -369,8 +427,9 @@ algo — e consegue auditar, no painel, tudo que ela fez em nome dele.
 ### Fase 3 — Memória de convivência que um estranho confia
 
 Fatos com fonte e data, "o que você lembra de mim?" com corrigir/esquecer,
-planos com data acompanhados sem cobrar, exportar/apagar a memória em um
-clique. Integração com cérebro compartilhado (Notion) como opção, não
+planos com data acompanhados sem cobrar, memória e persona em formato
+aberto, exportar/apagar em um clique — inclusive para levar para outro
+agente. Integração com cérebro compartilhado (Notion) como opção, não
 dependência: quem não usa Notion tem a experiência completa.
 **Pronto quando:** ela retoma um assunto de dias atrás corretamente, sem
 reexplicação, nunca inventa lembrança — e o usuário consegue apagar tudo
@@ -380,7 +439,9 @@ que ela sabe dele sem tocar em arquivo.
 
 Documentação de contribuidor, exemplos de extensão/ferramenta, guia de
 arquitetura curto, issues organizadas com canal de feedback, releases
-regulares com changelog legível e critério público do que entra ou não.
+regulares com changelog legível, roadmap público e critério público do que
+entra ou não — governança aberta, porque núcleo aberto com decisão fechada
+também é uma forma de monopólio.
 **Pronto quando:** alguém de fora abre o primeiro PR útil seguindo só a
 documentação, e um usuário relata problema por issue e recebe resposta com
 versão corrigida em release.
@@ -401,16 +462,24 @@ precisar moderar a assistente.
   estarem redondos para estranhos; integração demais é suporte demais.
 - Não reescrever em outra linguagem por esporte; Rust onde mede ganho, Python
   onde itera rápido.
-- Não monetizar antes de existir usuário de fora usando toda semana;
-  open-source primeiro prova valor, depois se discute modelo.
+- Não monetizar o núcleo nunca: sustentabilidade vem de doação, suporte,
+  hospedagem opcional e serviços — nunca de fechar recurso essencial atrás
+  de assinatura. Se um dia houver serviço pago opcional, sair dele não pode
+  apagar memória, persona nem função essencial de ninguém.
+- Não fazer purismo anti-API-paga nem atacar empresa específica com
+  afirmação não verificada: o posicionamento é contra lock-in e pedágio,
+  não contra quem escolhe pagar um provedor.
 - Não deixar o gosto do mantenedor atropelar o estranho: recurso que só o
   Mateus entende não entra no caminho feliz de ninguém.
 - Minijogos e live/VTuber não voltam ao caminho crítico sem decisão nova.
 
 ## 8. Como saber se está funcionando
 
-- Estranho instala sozinho, usa uma semana e continua. Métrica número um,
-  sem romantizar — e o Mateus, usuário nº 1, deixa ela ligada também.
+- Estranho instala sozinho, usa uma semana e continua **sem assinar nada
+  da Akemi**. Métrica número um, sem romantizar — e o Mateus, usuário nº 1,
+  deixa ela ligada também.
+- Troca de modelo/provedor (local ↔ gratuito ↔ API paga) sem perder
+  memória, personalidade nem configuração, medida em minutos e sem ajuda.
 - Interrupções espontâneas por dia: poucas, e a maioria útil quando ele
   avalia depois.
 - Perguntas que ela responde sem ele repetir contexto.
@@ -420,13 +489,16 @@ precisar moderar a assistente.
 
 ## 9. A decisão tomada — e o próximo passo
 
-**Decidido em 24/12/2026: produto open-source para outros** (registro no
-topo deste documento). Presença diária no PC do Mateus continua sendo o
-laboratório e live/VTuber vira fase posterior; o caminho crítico dos
-próximos 30 dias é a Fase 0 virando release que um estranho instala sozinho.
+**Decidido em 24/12/2026: produto open-source para outros, para remover o
+monopólio da assinatura** (registros no topo deste documento). Presença
+diária no PC do Mateus continua sendo o laboratório e live/VTuber vira fase
+posterior; o caminho crítico dos próximos 30 dias é a Fase 0 virando release
+que um estranho instala sozinho, usa sem assinar nada da Akemi e troca de
+modelo/provedor sem perder a Akemi dele.
 
 Próximo passo concreto de produto: fechar a Fase 0 — testes/CI verdes,
-assistente visual de instalação sem editar `.env`, provider padrão que
-acende de primeira, licença Apache detectável, changelog e primeira
-release no GitHub — e colocar essa release na mão de uma pessoa de fora
-para instalar sem ajuda. O que ela travar é o backlog real da Fase 1.
+assistente visual de instalação sem editar `.env` e sem conta, detecção de
+hardware recomendando modelo local viável ou API compatível à escolha do
+usuário, licença permissiva detectável, changelog e primeira release no
+GitHub — e colocar essa release na mão de uma pessoa de fora para instalar
+sem ajuda. O que ela travar é o backlog real da Fase 1.
