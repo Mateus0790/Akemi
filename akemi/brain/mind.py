@@ -30,6 +30,7 @@ from akemi.core.pause import PauseSwitch
 from akemi.storage.memory import Memory
 
 from .attention import AttentionFilter, Route, parse_json_object, triage
+from .cost import CostLimitError, origem
 from .persona import Persona
 from .providers.base import LLMProvider, Message, ProviderError
 from .state import MOODS, InnerState
@@ -247,17 +248,32 @@ class Mind:
             spoken += 1
             self.say(sentence, origin)
 
+        origin_name = {
+            "owner.message": "dono",
+            "chat.batch": "live",
+            "voice.guest": "convidado",
+            "call.message": "chamada",
+        }.get(origin.kind, "percepcao" if origin.kind.startswith("ambient.") else origin.kind)
         try:
-            async for chunk in provider.stream(
-                messages, model=model, max_tokens=max_tokens, temperature=self.models.temperature
-            ):
-                full.append(chunk)
-                for sentence in streamer.feed(chunk):
-                    speak(sentence)
+            with origem(origin_name):
+                async for chunk in provider.stream(
+                    messages, model=model, max_tokens=max_tokens,
+                    temperature=self.models.temperature,
+                ):
+                    full.append(chunk)
+                    for sentence in streamer.feed(chunk):
+                        speak(sentence)
         except ProviderError as exc:
             logger.error("generation failed", error=str(exc), model=model)
             if origin.trust >= Trust.OWNER:
-                self.say("Opa, meu cérebro deu uma travada. Tenta de novo?", origin)
+                if isinstance(exc, CostLimitError):
+                    self.say(
+                        "Bati no teto de custo de hoje que você configurou, então não "
+                        "chamei o modelo. Amanhã libera, ou você aumenta o teto no .env.",
+                        origin,
+                    )
+                else:
+                    self.say("Opa, meu cérebro deu uma travada. Tenta de novo?", origin)
             return ""
         for sentence in streamer.flush():
             speak(sentence)
@@ -279,10 +295,11 @@ class Mind:
             "Se nenhuma ação da lista serve, responda vazio."
         )
         try:
-            fix = await self.models.fast.complete(
-                [*messages, Message("assistant", raw), Message("user", ask)],
-                model=self.models.fast_model, max_tokens=80, temperature=0.2,
-            )
+            with origem("dono"):
+                fix = await self.models.fast.complete(
+                    [*messages, Message("assistant", raw), Message("user", ask)],
+                    model=self.models.fast_model, max_tokens=80, temperature=0.2,
+                )
         except ProviderError as exc:
             logger.warning("action tag recovery failed", error=str(exc))
             return []
@@ -783,13 +800,14 @@ class Mind:
             "Responda só com JSON:\n" + fields + "}"
         )
         try:
-            raw = await self.models.fast.complete(
-                [Message("system", system), Message("user", prompt)],
-                model=self.models.fast_model,
-                max_tokens=200,
-                temperature=0.9,
-                json_mode=True,
-            )
+            with origem("iniciativa" if can_act else "ocioso"):
+                raw = await self.models.fast.complete(
+                    [Message("system", system), Message("user", prompt)],
+                    model=self.models.fast_model,
+                    max_tokens=200,
+                    temperature=0.9,
+                    json_mode=True,
+                )
         except ProviderError as exc:
             logger.warning("idle think failed", error=str(exc))
             return {}
@@ -824,10 +842,11 @@ class Mind:
             "se sentir culpado. A decisão é dele. Responda só com a frase."
         )
         try:
-            raw = await self.models.fast.complete(
-                [Message("system", system), Message("user", prompt)],
-                model=self.models.fast_model, max_tokens=80, temperature=0.8,
-            )
+            with origem("sentimento"):
+                raw = await self.models.fast.complete(
+                    [Message("system", system), Message("user", prompt)],
+                    model=self.models.fast_model, max_tokens=80, temperature=0.8,
+                )
             spoken, _ = parse_action_calls(raw)  # sentimento não executa ação
             spoken = MOOD_TAG_RE.sub("", spoken).strip().strip('"')
         except ProviderError as exc:

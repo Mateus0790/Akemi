@@ -29,6 +29,7 @@ from akemi.actions.when import find_when, fold, parse_when
 from akemi.safety.moderation import _INJECTION_RE, CPF_RE, EMAIL_RE, SECRET_RE
 
 from .attention import parse_json_object
+from .cost import origem
 from .providers.base import LLMProvider, Message, ProviderError
 
 logger = structlog.get_logger(__name__)
@@ -225,8 +226,9 @@ class Vida:
             '"data": {"o_que": "ex.: aniversário da mãe dele", "dia": 5, "mes": 5} | null}'
         )
         try:
-            raw = await llm.complete([Message("user", prompt)], model=model, max_tokens=150,
-                                     temperature=0.2, json_mode=True)
+            with origem("vida"):
+                raw = await llm.complete([Message("user", prompt)], model=model, max_tokens=150,
+                                         temperature=0.2, json_mode=True)
         except ProviderError as exc:
             logger.warning("vida learn failed", error=str(exc))
             return []

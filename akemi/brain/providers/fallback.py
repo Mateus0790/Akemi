@@ -126,6 +126,7 @@ class FallbackProvider(LLMProvider):
                 errors.append(f"{brain.name}: {exc}")
                 continue
             self._mark(brain, None)
+            self.last_usage = getattr(brain.provider, "last_usage", None)
             return out
         raise ProviderError("todos os cérebros falharam: " + " | ".join(errors))
 
@@ -142,7 +143,8 @@ class FallbackProvider(LLMProvider):
             started = False
             try:
                 async for chunk in brain.provider.stream(
-                    messages, model=brain.model_for(model), max_tokens=max_tokens, temperature=temperature
+                    messages, model=brain.model_for(model), max_tokens=max_tokens,
+                    temperature=temperature,
                 ):
                     if not started:
                         started = True
@@ -157,6 +159,7 @@ class FallbackProvider(LLMProvider):
                 continue
             if not started:
                 self._mark(brain, None)
+            self.last_usage = getattr(brain.provider, "last_usage", None)
             return
         raise ProviderError("todos os cérebros falharam: " + " | ".join(errors))
 

@@ -32,6 +32,7 @@ from akemi.safety.moderation import (
 from akemi.storage.memory import Memory, StoredEpisode
 
 from .attention import parse_json_object
+from .cost import origem
 from .providers.base import LLMProvider, Message, ProviderError
 
 logger = structlog.get_logger(__name__)
@@ -158,10 +159,11 @@ async def consolidate(
     for batch in group_batches(episodes)[:max_batches]:
         from_owner = batch[0].kind in OWNER_KINDS
         try:
-            raw = await llm.complete(
-                [Message("user", _prompt(batch, owner, from_owner))],
-                model=model, max_tokens=400, temperature=0.3, json_mode=True,
-            )
+            with origem("consolidacao"):
+                raw = await llm.complete(
+                    [Message("user", _prompt(batch, owner, from_owner))],
+                    model=model, max_tokens=400, temperature=0.3, json_mode=True,
+                )
         except ProviderError as exc:
             report.stopped = f"cérebro indisponível: {exc}"
             logger.warning("memory consolidation stopped", error=str(exc))

@@ -20,6 +20,7 @@ from akemi.actions.routines import Routines, register_routine_actions
 from akemi.brain.consolidation import ConsolidationReport, consolidate
 from akemi.brain.mind import Mind, Models
 from akemi.brain.persona import Persona
+from akemi.brain.cost import MeteredProvider, tracker_for
 from akemi.brain.providers import FallbackProvider, LLMProvider, build_brains
 from akemi.brain.providers.base import Message
 from akemi.brain.self_improve import Evolution, Proposal
@@ -230,12 +231,24 @@ class Akemi:
         self.embedder = embedder if embedder is not None else build_embedder(settings)
         self.moderator = Moderator.from_file(data / "blocklist.txt")
 
+        self.cost = tracker_for(settings, persist=persist)
         if fast is None:
-            fast, built_deep = build_brains(settings, on_switch=self._brain_switched("cerebro"))
+            fast, built_deep = build_brains(
+                settings, on_switch=self._brain_switched("cerebro"), tracker=self.cost
+            )
             if built_deep is not fast and isinstance(built_deep, FallbackProvider):
                 built_deep.on_switch = self._brain_switched("cerebro_profundo")
             deep = deep or built_deep
-        deep = deep or fast
+        # Provedor injetado (testes, console) também passa pelo contador.
+        # Folha de cadeia de reserva já vem medida de build_brains.
+        def metered(provider):
+            if isinstance(provider, (MeteredProvider, FallbackProvider)):
+                return provider
+            return MeteredProvider(provider, self.cost)
+
+        same_brain = deep is None or deep is fast
+        fast = metered(fast)
+        deep = fast if same_brain else metered(deep)
         self.models = Models(fast, settings.fast_model, deep, settings.deep_model, settings.llm_temperature)
 
         self.actions = ActionRegistry()
@@ -684,14 +697,18 @@ class Akemi:
         return asyncio.create_task(supervise(name, factory, self.health, label=label), name=name)
 
     def health_report(self) -> dict:
-        report = {"partes": self.health.snapshot(), "codigo": self_check().to_dict()}
+        report = {
+            "partes": self.health.snapshot(),
+            "codigo": self_check().to_dict(),
+            "custo_llm": self.cost.status(),
+        }
         for key, provider in (("cerebro", self.models.fast), ("cerebro_profundo", self.models.deep)):
             if isinstance(provider, FallbackProvider):
                 report[key] = provider.status()
         return report
 
     def describe_health(self) -> str:
-        lines = [self.health.describe(), self_check().describe()]
+        lines = [self.health.describe(), self_check().describe(), self.cost.describe()]
         if not isinstance(self.models.fast, FallbackProvider):
             lines.append(f"  cérebro: {self.models.fast.name} (sem reserva: veja BRAIN_FALLBACK)")
         for key, provider in (("cérebro", self.models.fast), ("cérebro profundo", self.models.deep)):

@@ -38,6 +38,8 @@ from pathlib import Path
 import httpx
 import structlog
 
+from akemi.brain.cost import origem
+
 from akemi.brain.attention import parse_json_object
 from akemi.brain.providers.base import LLMProvider, Message, ProviderError
 
@@ -265,7 +267,8 @@ class Oficina:
         test_out = ""
         tests_failed = False
         for attempt in range(self.fix_rounds + 1):
-            raw = await self.llm.complete(messages, model=self.model, max_tokens=6000, temperature=0.2)
+            with origem("oficina"):
+                raw = await self.llm.complete(messages, model=self.model, max_tokens=6000, temperature=0.2)
             await self._reset(work)
             try:
                 plan = parse_plan(raw)
@@ -341,10 +344,11 @@ class Oficina:
             f"\n\nQuais arquivos você precisa ler para fazer isso (até {MAX_READ_FILES})? "
             'Responda só com JSON: {"arquivos": ["caminho", ...]}'
         )
-        raw = await self.llm.complete(
-            [Message("system", self._system_prompt()), Message("user", ask)],
-            model=self.model, max_tokens=300, temperature=0.1, json_mode=True,
-        )
+        with origem("oficina"):
+            raw = await self.llm.complete(
+                [Message("system", self._system_prompt()), Message("user", ask)],
+                model=self.model, max_tokens=300, temperature=0.1, json_mode=True,
+            )
         wanted = parse_json_object(raw).get("arquivos", [])
         chosen = [f for f in wanted if isinstance(f, str) and f in files][:MAX_READ_FILES]
         parts, total = [], 0

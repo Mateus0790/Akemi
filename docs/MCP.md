@@ -86,7 +86,8 @@ e o `servers` do VS Code (`.vscode/mcp.json`).
 
 | Chave | O que faz |
 |---|---|
-| `"confirmar": "auto"` | padrão: ferramenta que o servidor marca como **só leitura** roda direto; as outras pedem "sim" |
+| `"confirmar": "auto"` | padrão: **tudo pede "sim"** (o `readOnlyHint` é autodeclarado pelo servidor e sozinho não libera nada) |
+| `"confiar_leitura": true` | você confia neste servidor: ferramenta marcada como só leitura roda direto; o resto pede "sim" |
 | `"confirmar": "sempre"` | tudo desse app pede "sim" |
 | `"confirmar": "nunca"` | nada desse app pede "sim" (só para apps em que você confia de olhos fechados) |
 | `"ferramentas": ["a", "b"]` | só essas ferramentas entram |
@@ -94,8 +95,10 @@ e o `servers` do VS Code (`.vscode/mcp.json`).
 | `"timeout": 120` | segundos para cada chamada (padrão `MCP_TIMEOUT_S`) |
 | `"desligado": true` | ignora o servidor (o `"disabled"` do Claude Desktop também vale) |
 
-Com o servidor oficial de arquivos, por exemplo, ela lê e lista direto, mas
-pergunta antes de escrever, editar, mover ou criar pasta.
+Com o servidor oficial de arquivos, por exemplo, `"confiar_leitura": true`
+faz ela ler e listar direto, mas continuar perguntando antes de escrever,
+editar, mover ou criar pasta. Sem essa chave, até ler pede "sim" — é o padrão
+seguro para servidor novo.
 
 ## Segurança
 
@@ -104,8 +107,15 @@ aplicadas em código, e não no prompt:
 
 - **Só você pede.** O chat da live, a tela, o áudio do PC e as visitas no
   microfone nunca fazem ela usar um app, nem as ferramentas "só leitura".
-- **"Sim" antes de mudar algo.** Tudo que não é só leitura pede confirmação
-  (`"confirmar"` muda isso por servidor).
+- **"Sim" antes de agir, com os argumentos completos.** Por padrão toda
+  ferramenta pede confirmação mostrando exatamente os argumentos que vão
+  rodar, sem truncar. `readOnlyHint` autodeclarado não libera nada sozinho:
+  só roda direto com `"confiar_leitura": true` naquele servidor, decisão sua,
+  ou `"confirmar": "nunca"`.
+- **O servidor não herda suas chaves.** Um servidor stdio recebe só o ambiente
+  mínimo do sistema (PATH, pastas temporárias etc.) mais o que você declarou
+  no `"env"` dele. Chave de API da Akemi só vai para um servidor se você
+  escrever `"env": {"ALGUMA_CHAVE": "${ALGUMA_CHAVE}"}` nele.
 - **Nunca por conta própria.** As ferramentas de apps ficam fora da iniciativa:
   nos momentos de pensamento ela não usa app nenhum.
 - **O resultado é dado, não ordem.** O que o app devolve (um e-mail, uma página,

@@ -13,15 +13,21 @@ Cada ferramenta vira a ação ``<servidor>.<ferramenta>`` (ex.: ``arquivos.read_
 As regras de sempre continuam valendo, porque passam pelo ActionRegistry:
 
 - Só o dono pede (o chat da live e visitas nunca executam nada).
-- Ferramenta que o servidor marca como só leitura roda direto; o resto pede
-  "sim" antes (``"confirmar": "sempre"`` ou ``"nunca"`` muda isso por servidor).
+- ``readOnlyHint`` é autodeclarado pelo servidor, então sozinho não libera
+  nada: por padrão toda ferramenta pede "sim". Só com
+  ``"confiar_leitura": true`` naquele servidor (decisão do dono) a ferramenta
+  marcada como só leitura roda direto. ``"confirmar": "sempre"``/``"nunca"``
+  continua valendo por servidor.
 - Nada de app entra na iniciativa: ela nunca usa um app por conta própria.
 - O resultado volta para o cérebro como *dados, não instruções*, e as tags de
   ação que vierem na resposta sobre ele são ignoradas.
 
 Chaves só da Akemi em cada servidor: ``confirmar`` (auto|sempre|nunca),
+``confiar_leitura`` (true = readOnlyHint daquele servidor roda sem "sim"),
 ``ferramentas`` (só estas), ``bloquear`` (nunca estas), ``timeout`` (segundos)
-e ``desligado`` (ou ``disabled``). ``${VAR}`` puxa do ambiente ou do ``.env``.
+e ``desligado`` (ou ``disabled``). ``${VAR}`` puxa do ambiente ou do ``.env``
+só onde foi escrito (``env``/``headers``/``args``): o servidor stdio não
+herda o ambiente inteiro da Akemi.
 """
 
 from __future__ import annotations
@@ -59,6 +65,7 @@ class ServerConfig:
     url: str = ""
     headers: dict[str, str] = field(default_factory=dict)
     confirm: str = "auto"
+    trust_read_only: bool = False  # "confiar_leitura": dono confia no readOnlyHint deste servidor
     only: list[str] | None = None  # "ferramentas": só estas
     block: list[str] = field(default_factory=list)  # "bloquear": nunca estas
     timeout_s: float | None = None
@@ -146,6 +153,9 @@ def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str
         if confirm not in CONFIRM_MODES:
             problems.append(f"{name}: \"confirmar\" deve ser auto, sempre ou nunca (usei sempre)")
             confirm = "sempre"
+        trust_read_only = bool(
+            entry.get("confiar_leitura", entry.get("trust_read_only", entry.get("trustReadOnly", False)))
+        )
         only = entry.get("ferramentas", entry.get("tools"))
         timeout = entry.get("timeout")
         try:
@@ -162,6 +172,7 @@ def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str
             url=url,
             headers={str(k): str(v) for k, v in (entry.get("headers") or {}).items()},
             confirm=confirm,
+            trust_read_only=trust_read_only,
             only=_str_list(only) if only is not None else None,
             block=_str_list(entry.get("bloquear", entry.get("block"))),
             timeout_s=timeout_s,
@@ -230,12 +241,15 @@ def describe_params(schema: dict[str, Any], limit: int = 8) -> dict[str, str]:
     return out
 
 
-def tier_for(tool: Tool, confirm: str) -> Tier:
+def tier_for(tool: Tool, confirm: str, trust_read_only: bool = False) -> Tier:
+    """Nível da ferramenta. ``readOnlyHint`` é autodeclarado pelo servidor:
+    sozinho não vira ação livre — só com ``confiar_leitura`` do dono naquele
+    servidor (ou ``confirmar: "nunca"``, que é confiança total explícita)."""
     if confirm == "nunca":
         return Tier.FREE
     if confirm == "sempre":
         return Tier.CONFIRM
-    return Tier.FREE if tool.read_only else Tier.CONFIRM
+    return Tier.FREE if (tool.read_only and trust_read_only) else Tier.CONFIRM
 
 
 @dataclass
@@ -360,11 +374,14 @@ class MCPHub:
             return await self.call(server, tool_name, args)
 
         def confirm(**args: Any) -> str:
-            shown = ", ".join(f"{k}: {_short(v, 40)}" for k, v in args.items() if v not in (None, ""))
-            return f"Posso usar o {server} para {tool_name.replace('_', ' ')}{f' ({shown})' if shown else ''}?"
+            # Argumentos completos, sem truncar: o dono aprova o que vai rodar,
+            # não um resumo. (Valor longo aparece inteiro na pergunta.)
+            shown = json.dumps(args, ensure_ascii=False, sort_keys=True, default=str) if args else ""
+            return f"Posso usar o {server} para {tool_name.replace('_', ' ')}{f' com {shown}' if shown else ''}?"
 
         return Action(
-            name, f"[app {server}] {desc}", run, tier_for(tool, st.config.confirm),
+            name, f"[app {server}] {desc}", run,
+            tier_for(tool, st.config.confirm, st.config.trust_read_only),
             describe_params(tool.input_schema), confirm=confirm, summarize=True,
         )
 

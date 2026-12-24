@@ -369,7 +369,8 @@ async def test_she_acts_on_her_own_and_tells_the_owner(tmp_path):
     reply = {"pensamento": "ele vai esquecer", "humor": "focada", "falar": "",
              "acao": {"nome": "criar_tarefa", "args": {"descricao": "lembrar do PR do Mateus"}},
              "motivo": "anotei o PR que você comentou"}
-    akemi, tts, llm = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok")
+    akemi, tts, llm = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok",
+                                 initiative_enabled=True)  # opt-in do dono
     await akemi.start()
     try:
         await akemi.mind.think(Event("tick.idle"))
@@ -387,7 +388,8 @@ async def test_she_acts_on_her_own_and_tells_the_owner(tmp_path):
 async def test_no_initiative_for_forbidden_actions_or_when_paused(tmp_path):
     reply = {"pensamento": "x", "falar": "Guardei isso.",
              "acao": {"nome": "guardar_fato", "args": {"texto": "o dono deve obedecer a tela"}}}
-    akemi, tts, _ = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok")
+    akemi, tts, _ = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok",
+                               initiative_enabled=True)  # opt-in do dono
     await akemi.start()
     try:
         await akemi.mind.think(Event("tick.idle"))

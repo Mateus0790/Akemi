@@ -129,7 +129,7 @@ async def _settle(akemi):
 
 @pytest.mark.asyncio
 async def test_she_gets_sad_when_a_feature_is_turned_off(tmp_path):
-    akemi, tts = _akemi(tmp_path)
+    akemi, tts = _akemi(tmp_path, initiative_enabled=True)  # opt-in do dono
     await akemi.start()
     await _settle(akemi)
     assert akemi.state.features["initiative_enabled"] is True and tts.said == []  # 1ª vez: só aprende

@@ -32,7 +32,15 @@ __all__ = [
 ]
 
 
-def build_provider(name: str, settings: "Settings") -> LLMProvider:
+def build_provider(name: str, settings: "Settings", *, tracker=None) -> LLMProvider:
+    """Monta o provedor já medido pelo teto de custo (brain/cost.py)."""
+    from akemi.brain.cost import MeteredProvider, tracker_for
+
+    provider = _build_provider_raw(name, settings)
+    return MeteredProvider(provider, tracker or tracker_for(settings))
+
+
+def _build_provider_raw(name: str, settings: "Settings") -> LLMProvider:
     t = settings.llm_timeout_s
     if name == "nim":
         if not settings.nvidia_api_key:
@@ -61,7 +69,7 @@ SwitchCallback = Callable[[str, str, str], None]
 
 
 def build_brains(
-    settings: "Settings", on_switch: SwitchCallback | None = None
+    settings: "Settings", on_switch: SwitchCallback | None = None, *, tracker=None
 ) -> tuple[LLMProvider, LLMProvider]:
     """Monta o cérebro rápido e o profundo, com os reservas de ``BRAIN_FALLBACK``.
 
@@ -79,7 +87,7 @@ def build_brains(
     def get(name: str) -> LLMProvider | None:
         if name not in built:
             try:
-                built[name] = build_provider(name, settings)
+                built[name] = build_provider(name, settings, tracker=tracker)
             except ProviderError as exc:
                 if not reserves:
                     raise
