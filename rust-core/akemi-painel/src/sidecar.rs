@@ -362,32 +362,72 @@ fn extract_tar_gz(archive: &Path, dest_dir: &Path) -> Result<(), String> {
 
 pub fn extract_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
+    let dest_root = dest_dir.canonicalize().map_err(|e| e.to_string())?;
     let file = File::open(zip_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| e.to_string())?;
+    archive
+        .validate_header_consistency()
+        .map_err(|e| format!("zip com cabeçalhos inconsistentes: {e}"))?;
     for i in 0..archive.len() {
         let mut item = archive.by_index(i).map_err(|e| e.to_string())?;
-        let name = item.enclosed_name().ok_or("zip com caminho inválido")?.to_owned();
-        let out = dest_dir.join(&name);
+        if item.is_symlink() {
+            return Err("zip com symlink não permitido".into());
+        }
+        let name = item.enclosed_name().ok_or("zip com caminho inválido")?;
+        let out = confined_output_path(&dest_root, &name)?;
         if item.is_dir() {
+            reject_existing_symlink(&out)?;
             fs::create_dir_all(&out).map_err(|e| e.to_string())?;
             continue;
         }
         if let Some(parent) = out.parent() {
+            reject_existing_symlink(parent)?;
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
+        reject_existing_symlink(&out)?;
         let mut dest = File::create(&out).map_err(|e| e.to_string())?;
         std::io::copy(&mut item, &mut dest).map_err(|e| e.to_string())?;
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
             if let Some(mode) = item.unix_mode() {
-                let _ = fs::set_permissions(&out, fs::Permissions::from_mode(mode));
+                // Só bits rwx: SUID/SGID/sticky do zip não entram no disco.
+                let safe_mode = mode & 0o777;
+                let _ = fs::set_permissions(&out, fs::Permissions::from_mode(safe_mode));
             }
         }
         ensure_executable_if_server(&out);
     }
     ensure_server_executable(dest_dir);
     Ok(())
+}
+
+fn confined_output_path(dest_root: &Path, name: &Path) -> Result<PathBuf, String> {
+    if name.as_os_str().is_empty()
+        || name.is_absolute()
+        || name.components().any(|c| {
+            matches!(
+                c,
+                std::path::Component::ParentDir | std::path::Component::RootDir | std::path::Component::Prefix(_)
+            )
+        })
+    {
+        return Err("zip com caminho inválido".into());
+    }
+    let out = dest_root.join(name);
+    if !out.starts_with(dest_root) {
+        return Err("zip com caminho inválido".into());
+    }
+    Ok(out)
+}
+
+fn reject_existing_symlink(path: &Path) -> Result<(), String> {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.file_type().is_symlink() => Err("zip tentou escrever através de um symlink".into()),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(e.to_string()),
+    }
 }
 
 fn ensure_executable_if_server(path: &Path) {
@@ -599,6 +639,47 @@ mod tests {
             let mode = fs::metadata(&bin).unwrap().permissions().mode();
             assert_eq!(mode & 0o111, 0o111);
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_zip_rejects_path_traversal() {
+        let dir = std::env::temp_dir().join("akemi-zip-slip");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("slip.zip");
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("../escape.txt", opts).unwrap();
+            zip.write_all(b"nope").unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.join("out");
+        let err = extract_zip(&zip_path, &dest).unwrap_err();
+        assert!(err.contains("caminho inválido"), "{err}");
+        assert!(!dir.join("escape.txt").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_zip_rejects_symlink_entries() {
+        let dir = std::env::temp_dir().join("akemi-zip-symlink");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("link.zip");
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.add_symlink("llama-server", "../outside", opts).unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.join("out");
+        let err = extract_zip(&zip_path, &dest).unwrap_err();
+        assert!(err.contains("symlink"), "{err}");
+        assert!(!dest.join("llama-server").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
