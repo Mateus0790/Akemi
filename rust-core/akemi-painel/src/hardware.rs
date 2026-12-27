@@ -281,6 +281,7 @@ fn gpu_wmi() -> Option<(Option<String>, Option<u64>, Option<u64>)> {
 }
 
 /// `Nome|AdapterRAM` (AdapterRAM em bytes; o WMI mente acima de 4 GB).
+#[cfg(any(windows, test))]
 pub fn parse_wmi_gpu(out: &str) -> Option<(Option<String>, Option<u64>, Option<u64>)> {
     let line = out.lines().find(|l| l.contains('|'))?;
     let (name, ram) = line.split_once('|')?;
