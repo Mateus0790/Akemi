@@ -1,0 +1,38 @@
+name: Ferramentas (Rust)
+
+# Testa o crate rust-core/akemi-ferramentas (registro de ferramentas, skills e política).
+on:
+  push:
+    paths:
+      - "rust-core/akemi-ferramentas/**"
+      - "rust-core/akemi-registro/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/ferramentas.yml"
+  pull_request:
+    paths:
+      - "rust-core/akemi-ferramentas/**"
+      - "rust-core/akemi-registro/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/ferramentas.yml"
+  workflow_dispatch:
+
+jobs:
+  ferramentas:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: cargo test
+        run: cargo test --manifest-path rust-core/Cargo.toml -p akemi-ferramentas
+
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml -p akemi-ferramentas --all-targets -- -D warnings

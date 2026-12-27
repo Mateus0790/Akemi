@@ -176,6 +176,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "akemi-ferramentas"
+version = "0.1.0"
+dependencies = [
+ "akemi-registro",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "akemi-painel"
 version = "0.1.0"
 dependencies = [
