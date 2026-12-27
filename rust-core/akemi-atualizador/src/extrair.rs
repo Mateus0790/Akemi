@@ -57,16 +57,26 @@ fn extrair_de_zip(pacote: &[u8], nome_binario: &str) -> Result<Vec<u8>, ErroAtua
     let cursor = Cursor::new(pacote);
     let mut arquivo =
         zip::ZipArchive::new(cursor).map_err(|e| ErroAtualizacao::Mensagem(format!("zip inválido: {e}")))?;
+    arquivo
+        .validate_header_consistency()
+        .map_err(|e| ErroAtualizacao::Mensagem(format!("zip com cabeçalhos inconsistentes: {e}")))?;
     for i in 0..arquivo.len() {
         let mut entrada = arquivo
             .by_index(i)
             .map_err(|e| ErroAtualizacao::Mensagem(format!("não li o zip: {e}")))?;
+        let nome_bruto = entrada
+            .name()
+            .map(|n| n.into_owned())
+            .unwrap_or_else(|_| "<nome inválido>".into());
+        if entrada.is_symlink() {
+            return Err(ErroAtualizacao::CaminhoInseguro(nome_bruto));
+        }
         if entrada.is_dir() {
             continue;
         }
         // enclosed_name recusa `..`, caminho absoluto e byte NUL.
         let Some(seguro) = entrada.enclosed_name() else {
-            return Err(ErroAtualizacao::CaminhoInseguro(entrada.name().to_string()));
+            return Err(ErroAtualizacao::CaminhoInseguro(nome_bruto));
         };
         let nome = nome_arquivo_seguro(&seguro)?;
         if nome != nome_binario {

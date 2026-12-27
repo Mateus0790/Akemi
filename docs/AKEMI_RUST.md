@@ -58,8 +58,8 @@ No painel, a checagem roda em segundo plano. Se houver versão nova, aparece
 ## Cortar uma Release
 
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v0.3.0
+git push origin v0.3.0
 ```
 
 O workflow `.github/workflows/release-rust.yml` compila Windows e Linux,
