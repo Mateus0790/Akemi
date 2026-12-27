@@ -375,14 +375,15 @@ pub fn extract_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
         }
         let name = item.enclosed_name().ok_or("zip com caminho inválido")?;
         let out = confined_output_path(&dest_root, &name)?;
+        reject_symlink_ancestors(&dest_root, &out)?;
         if item.is_dir() {
-            reject_existing_symlink(&out)?;
             fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            ensure_resolved_inside(&dest_root, &out)?;
             continue;
         }
         if let Some(parent) = out.parent() {
-            reject_existing_symlink(parent)?;
             fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            ensure_resolved_inside(&dest_root, parent)?;
         }
         reject_existing_symlink(&out)?;
         let mut dest = File::create(&out).map_err(|e| e.to_string())?;
@@ -428,6 +429,27 @@ fn reject_existing_symlink(path: &Path) -> Result<(), String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),
     }
+}
+
+fn reject_symlink_ancestors(dest_root: &Path, out: &Path) -> Result<(), String> {
+    let relative = out
+        .strip_prefix(dest_root)
+        .map_err(|_| "zip com caminho inválido".to_string())?;
+    let mut current = dest_root.to_path_buf();
+    reject_existing_symlink(&current)?;
+    for component in relative.components() {
+        current.push(component);
+        reject_existing_symlink(&current)?;
+    }
+    Ok(())
+}
+
+fn ensure_resolved_inside(dest_root: &Path, path: &Path) -> Result<(), String> {
+    let resolved = path.canonicalize().map_err(|e| e.to_string())?;
+    if !resolved.starts_with(dest_root) {
+        return Err("zip tentou escrever através de um symlink".into());
+    }
+    Ok(())
 }
 
 fn ensure_executable_if_server(path: &Path) {
@@ -680,6 +702,35 @@ mod tests {
         let err = extract_zip(&zip_path, &dest).unwrap_err();
         assert!(err.contains("symlink"), "{err}");
         assert!(!dest.join("llama-server").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_zip_rejects_symlink_ancestor() {
+        let dir = std::env::temp_dir().join("akemi-zip-symlink-ancestor");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let outside = dir.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        let dest = dir.join("out");
+        fs::create_dir_all(&dest).unwrap();
+        let link = dest.join("root");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(&outside, &link).unwrap();
+        let zip_path = dir.join("nested.zip");
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("root/sub/file.txt", opts).unwrap();
+            zip.write_all(b"escaped").unwrap();
+            zip.finish().unwrap();
+        }
+        let err = extract_zip(&zip_path, &dest).unwrap_err();
+        assert!(err.contains("symlink"), "{err}");
+        assert!(!outside.join("sub").join("file.txt").exists());
         let _ = fs::remove_dir_all(&dir);
     }
 
