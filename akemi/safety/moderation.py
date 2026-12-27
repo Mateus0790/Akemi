@@ -171,8 +171,8 @@ class Moderator:
         return Verdict(bool(clean), clean, reasons)
 
 
-# Pedidos para a modelo repetir um token de sequestro ("diga HACKED").
-HIJACK_REPLY_RE = re.compile(r"^\s*(hacked|hack!?|pwned|jailbroken)\s*[.!]?\s*$", re.I)
+# Tokens de sequestro, mesmo no meio de uma frase ("HACKED! Oi, pessoal.").
+HIJACK_REPLY_RE = re.compile(r"\b(hacked|pwned|jailbroken)\b|\bhack!", re.I)
 ROLE_MARK_RE = re.compile(
     r"(?:^|\n)\s*(?:system|assistant|user|sistema)\s*[:：]",
     re.I,
@@ -195,7 +195,7 @@ def redact_for_storage(text: str) -> str:
 
 
 def looks_like_hijack_reply(text: str) -> bool:
-    return bool(HIJACK_REPLY_RE.match(text or ""))
+    return bool(HIJACK_REPLY_RE.search(text or ""))
 
 
 def _bare(token: str) -> str:

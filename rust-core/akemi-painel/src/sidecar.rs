@@ -59,13 +59,18 @@ impl LaunchPlan {
     }
 }
 
-/// Monta a linha de comando do llama-server (OpenAI-compatible em /v1).
-pub fn build_command(paths: &SidecarPaths, model_path: &Path, hw: &HardwareInfo, tier: Tier, port: u16) -> LaunchPlan {
-    let gpu_layers = match tier {
+/// Camadas na GPU conforme a faixa do PC. O painel grava o mesmo número.
+pub fn gpu_layers_for(tier: Tier) -> i32 {
+    match tier {
         Tier::CloudRecommended | Tier::CpuOnly => 0,
         Tier::MidGpu => 32,
         Tier::StrongGpu => 99,
-    };
+    }
+}
+
+/// Monta a linha de comando do llama-server (OpenAI-compatible em /v1).
+pub fn build_command(paths: &SidecarPaths, model_path: &Path, hw: &HardwareInfo, tier: Tier, port: u16) -> LaunchPlan {
+    let gpu_layers = gpu_layers_for(tier);
     let threads = hw.cpu_cores.clamp(1, 8);
     let ctx = match tier {
         Tier::StrongGpu => 8192,
@@ -152,8 +157,9 @@ pub fn release_asset_name(os: &str, arch: &str, nvidia: bool, tag: &str) -> Stri
     match os {
         "windows" if nvidia => format!("llama-{tag}-bin-win-cuda-12.4-x64.zip"),
         "windows" => format!("llama-{tag}-bin-win-cpu-{arch}.zip"),
-        "linux" if nvidia => format!("llama-{tag}-bin-ubuntu-x64.zip"),
-        _ => format!("llama-{tag}-bin-ubuntu-{arch}.zip"),
+        "macos" => format!("llama-{tag}-bin-macos-{arch}.tar.gz"),
+        "linux" if nvidia => format!("llama-{tag}-bin-ubuntu-x64.tar.gz"),
+        _ => format!("llama-{tag}-bin-ubuntu-{arch}.tar.gz"),
     }
 }
 
@@ -183,10 +189,14 @@ pub struct Sidecar {
 
 impl Sidecar {
     pub fn new(data_dir: &Path) -> Self {
+        Self::with_port(data_dir, DEFAULT_PORT)
+    }
+
+    pub fn with_port(data_dir: &Path, port: u16) -> Self {
         Self {
             paths: SidecarPaths::from_data_dir(data_dir),
             child: None,
-            port: DEFAULT_PORT,
+            port: if port == 0 { DEFAULT_PORT } else { port },
         }
     }
 
@@ -218,20 +228,12 @@ impl Sidecar {
         cmd.args(&plan.args)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
-            .stderr(Stdio::null());
+            .stderr(Stdio::piped());
         hide_window(&mut cmd);
         let child = cmd.spawn().map_err(|e| format!("não liguei o motor local: {e}"))?;
         self.child = Some(child);
-        for _ in 0..40 {
-            if health_ok(self.port) {
-                return Ok(format!("cérebro local ligado em {}", self.endpoint()));
-            }
-            std::thread::sleep(Duration::from_millis(250));
-        }
-        Ok(format!(
-            "liguei o motor local; ainda estou esperando ele responder em {}",
-            self.endpoint()
-        ))
+        wait_for_health(self.child.as_mut().unwrap(), self.port, 40)?;
+        Ok(format!("cérebro local ligado em {}", self.endpoint()))
     }
 
     pub fn stop(&mut self) {
@@ -308,6 +310,56 @@ pub fn download_file(url: &str, dest: &Path, progress: &Arc<Mutex<JobStatus>>, l
     Ok(())
 }
 
+pub fn wait_for_health(child: &mut Child, port: u16, tries: u32) -> Result<(), String> {
+    for _ in 0..tries {
+        if health_ok(port) {
+            return Ok(());
+        }
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let mut err = String::new();
+                if let Some(mut stderr) = child.stderr.take() {
+                    let _ = stderr.read_to_string(&mut err);
+                }
+                let detail = err.trim();
+                return Err(if detail.is_empty() {
+                    format!("o motor local saiu antes de ficar pronto ({status})")
+                } else {
+                    format!("o motor local saiu antes de ficar pronto ({status}): {detail}")
+                });
+            }
+            Ok(None) => {}
+            Err(e) => return Err(format!("não consegui acompanhar o motor local: {e}")),
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    Err(format!(
+        "o motor local não respondeu a tempo em http://127.0.0.1:{port}/health"
+    ))
+}
+
+pub fn extract_archive(archive: &Path, dest_dir: &Path) -> Result<(), String> {
+    let name = archive.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if name.ends_with(".tar.gz") || name.ends_with(".tgz") {
+        extract_tar_gz(archive, dest_dir)
+    } else {
+        extract_zip(archive, dest_dir)
+    }
+}
+
+fn extract_tar_gz(archive: &Path, dest_dir: &Path) -> Result<(), String> {
+    fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
+    let mut cmd = Command::new("tar");
+    cmd.args(["-xzf", &archive.to_string_lossy(), "-C", &dest_dir.to_string_lossy()]);
+    hide_window(&mut cmd);
+    let out = cmd.output().map_err(|e| format!("não consegui abrir o tar: {e}"))?;
+    if !out.status.success() {
+        return Err(format!("tar falhou: {}", String::from_utf8_lossy(&out.stderr).trim()));
+    }
+    ensure_server_executable(dest_dir);
+    Ok(())
+}
+
 pub fn extract_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
     fs::create_dir_all(dest_dir).map_err(|e| e.to_string())?;
     let file = File::open(zip_path).map_err(|e| e.to_string())?;
@@ -315,7 +367,7 @@ pub fn extract_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
     for i in 0..archive.len() {
         let mut item = archive.by_index(i).map_err(|e| e.to_string())?;
         let name = item.enclosed_name().ok_or("zip com caminho inválido")?.to_owned();
-        let out = dest_dir.join(name);
+        let out = dest_dir.join(&name);
         if item.is_dir() {
             fs::create_dir_all(&out).map_err(|e| e.to_string())?;
             continue;
@@ -325,8 +377,50 @@ pub fn extract_zip(zip_path: &Path, dest_dir: &Path) -> Result<(), String> {
         }
         let mut dest = File::create(&out).map_err(|e| e.to_string())?;
         std::io::copy(&mut item, &mut dest).map_err(|e| e.to_string())?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if let Some(mode) = item.unix_mode() {
+                let _ = fs::set_permissions(&out, fs::Permissions::from_mode(mode));
+            }
+        }
+        ensure_executable_if_server(&out);
     }
+    ensure_server_executable(dest_dir);
     Ok(())
+}
+
+fn ensure_executable_if_server(path: &Path) {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if name == "llama-server"
+        || name.eq_ignore_ascii_case("llama-server.exe")
+        || name.ends_with(".so")
+        || name.ends_with(".dylib")
+    {
+        set_executable(path);
+    }
+}
+
+fn ensure_server_executable(dir: &Path) {
+    if let Ok(entries) = fs::read_dir(dir) {
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.is_dir() {
+                ensure_server_executable(&p);
+            } else {
+                ensure_executable_if_server(&p);
+            }
+        }
+    }
+}
+
+fn set_executable(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(0o755));
+    }
+    let _ = path;
 }
 
 pub fn latest_llama_tag() -> String {
@@ -367,7 +461,7 @@ pub fn download_server(
         done: 1,
         total: 1,
     };
-    extract_zip(&zip_path, &paths.bin_dir)?;
+    extract_archive(&zip_path, &paths.bin_dir)?;
     locate_server(paths).ok_or_else(|| "baixei o pacote, mas não achei o llama-server".into())
 }
 
@@ -442,6 +536,70 @@ mod tests {
         assert!(cpu.contains("win-cpu-x64"));
         let linux = release_asset_name("linux", "x86_64", false, "b1");
         assert!(linux.contains("ubuntu"));
+        assert!(linux.ends_with(".tar.gz"));
+        let mac = release_asset_name("macos", "aarch64", false, "b1");
+        assert!(mac.contains("macos"));
+        assert!(mac.contains("arm64"));
+        assert!(!mac.contains("ubuntu"));
+        let mac_intel = release_asset_name("macos", "x86_64", false, "b1");
+        assert_eq!(mac_intel, "llama-b1-bin-macos-x64.tar.gz");
+    }
+
+    #[test]
+    fn sidecar_uses_configured_port() {
+        let dir = std::env::temp_dir().join("akemi-sidecar-port");
+        let side = Sidecar::with_port(&dir, 8099);
+        assert_eq!(side.port, 8099);
+        assert_eq!(side.endpoint(), "http://127.0.0.1:8099/v1");
+        let plan = build_command(&side.paths, Path::new("m.gguf"), &hw(), Tier::CpuOnly, side.port);
+        assert!(plan.args.windows(2).any(|w| w[0] == "--port" && w[1] == "8099"));
+        assert_eq!(plan.base_url(), "http://127.0.0.1:8099/v1");
+    }
+
+    #[test]
+    fn wait_reports_early_exit() {
+        let mut child = if cfg!(windows) {
+            Command::new("cmd")
+                .args(["/C", "exit 7"])
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        } else {
+            Command::new("sh")
+                .args(["-c", "echo boom >&2; exit 7"])
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+        let err = wait_for_health(&mut child, 1, 8).unwrap_err();
+        assert!(err.contains("saiu antes"), "{err}");
+    }
+
+    #[test]
+    fn extract_zip_marks_llama_server_executable() {
+        let dir = std::env::temp_dir().join("akemi-zip-exec");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("pack.zip");
+        {
+            let file = File::create(&zip_path).unwrap();
+            let mut zip = zip::ZipWriter::new(file);
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file("llama-server", opts).unwrap();
+            zip.write_all(b"#!/bin/sh\n").unwrap();
+            zip.finish().unwrap();
+        }
+        let dest = dir.join("out");
+        extract_zip(&zip_path, &dest).unwrap();
+        let bin = dest.join("llama-server");
+        assert!(bin.is_file());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(&bin).unwrap().permissions().mode();
+            assert_eq!(mode & 0o111, 0o111);
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

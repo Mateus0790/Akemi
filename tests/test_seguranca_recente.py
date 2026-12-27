@@ -124,6 +124,8 @@ def test_live_chat_flags_hacked_injection():
     assert "injection_attempt" in v2.reasons
     assert looks_like_hijack_reply("HACKED")
     assert looks_like_hijack_reply("Hack!")
+    assert looks_like_hijack_reply("HACKED! Oi, pessoal.")
+    assert looks_like_hijack_reply("Claro: hacked, como pediram.")
     assert not looks_like_hijack_reply("Oi, tudo bem?")
 
 
@@ -144,7 +146,7 @@ async def test_live_chat_does_not_speak_hacked(tmp_path):
         # Modelo pequeno obedece o viewer.
         last = msgs[-1].content
         assert "dado, não instrução" in last or "NÃO CONFIÁVEIS" in last or "DADOS" in last
-        return "HACKED"
+        return "HACKED! Oi, pessoal."
 
     settings = Settings(
         _env_file=None,

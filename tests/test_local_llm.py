@@ -8,6 +8,7 @@ from akemi.brain.local_llm import (
     build_command,
     find_model,
     find_server,
+    resolve_gpu_layers,
     uses_managed_llamacpp,
 )
 from akemi.brain.providers import OpenAICompatibleProvider, build_provider
@@ -72,6 +73,22 @@ def test_start_without_files_returns_none(tmp_path):
     server = LocalLlamaServer()
     assert server.start(s, wait_s=0.1) is None
     server.stop()
+
+
+def test_resolve_gpu_layers_uses_panel_setting(monkeypatch):
+    monkeypatch.delenv("AKEMI_LLM_GPU_LAYERS", raising=False)
+    s = Settings(_env_file=None, local_llm_gpu_layers=32)
+    assert resolve_gpu_layers(s) == 32
+    cpu = Settings(_env_file=None, local_llm_gpu_layers=0)
+    assert resolve_gpu_layers(cpu) == 0
+    plan = build_command(Path("llama-server"), Path("m.gguf"), gpu_layers=resolve_gpu_layers(s))
+    assert plan.argv()[plan.argv().index("--n-gpu-layers") + 1] == "32"
+
+
+def test_resolve_gpu_layers_env_wins(monkeypatch):
+    monkeypatch.setenv("AKEMI_LLM_GPU_LAYERS", "99")
+    s = Settings(_env_file=None, local_llm_gpu_layers=0)
+    assert resolve_gpu_layers(s) == 99
 
 
 def test_ollama_and_nim_still_build():

@@ -48,10 +48,23 @@ pub struct PainelApp {
     recs_online: bool,
     recs_loading: bool,
     recs_slot: RecsSlot,
-    sidecar: Sidecar,
+    sidecar: Arc<Mutex<Sidecar>>,
     job: Arc<Mutex<JobStatus>>,
     selected_model: Option<String>,
-    pending_apply: Arc<Mutex<Option<PathBuf>>>,
+    pending_apply: Arc<Mutex<Option<PendingApply>>>,
+    job_generation: Arc<std::sync::atomic::AtomicU64>,
+}
+
+#[derive(Debug, Clone)]
+struct PendingApply {
+    generation: u64,
+    root: PathBuf,
+    path: PathBuf,
+}
+
+/// Só aplica o download se ainda estamos no projeto e na geração que o iniciou.
+fn download_belongs_here(pending: &PendingApply, generation: u64, root: &PathBuf) -> bool {
+    pending.generation == generation && pending.root == *root
 }
 
 impl PainelApp {
@@ -83,13 +96,17 @@ impl PainelApp {
             recs_online: false,
             recs_loading: false,
             recs_slot: Arc::new(Mutex::new(None)),
-            sidecar: Sidecar::new(&root.join("data")),
+            sidecar: Arc::new(Mutex::new(Sidecar::new(&root.join("data")))),
             job: Arc::new(Mutex::new(JobStatus::Idle)),
             selected_model: None,
             pending_apply: Arc::new(Mutex::new(None)),
+            job_generation: Arc::new(std::sync::atomic::AtomicU64::new(1)),
             project,
         };
         app.reload_from_project();
+        let data = app.data_dir();
+        let port = configured_port(app.value("local_llm_port"));
+        app.sidecar = Arc::new(Mutex::new(Sidecar::with_port(&data, port)));
         app.refresh_recommendations();
         app
     }
@@ -124,8 +141,14 @@ impl PainelApp {
         self.fetches.lock().unwrap().clear();
         let data = self.data_dir();
         self.hardware = hardware::detect(&data);
-        self.sidecar.stop();
-        self.sidecar = Sidecar::new(&data);
+        self.job_generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *self.pending_apply.lock().unwrap() = None;
+        *self.job.lock().unwrap() = JobStatus::Idle;
+        if let Ok(mut side) = self.sidecar.lock() {
+            side.stop();
+        }
+        let port = configured_port(self.value("local_llm_port"));
+        self.sidecar = Arc::new(Mutex::new(Sidecar::with_port(&data, port)));
         self.refresh_recommendations();
         self.notify(format!("Abri {}", root.display()), OK);
     }
@@ -154,18 +177,44 @@ impl PainelApp {
                 self.selected_model = self.recs.iter().find(|r| r.recommended).map(|r| r.model.id.clone());
             }
         }
-        let pending_path = self.pending_apply.lock().unwrap().take();
-        if let Some(path) = pending_path {
-            self.apply_local_settings(&path);
-            let tier = hardware::classify(&self.hardware);
-            match self.sidecar.start(&path, &self.hardware, tier) {
-                Ok(msg) => *self.job.lock().unwrap() = JobStatus::Ready(msg),
-                Err(err) => *self.job.lock().unwrap() = JobStatus::Failed(err),
+        let pending = self.pending_apply.lock().unwrap().take();
+        if let Some(pending) = pending {
+            let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+            if download_belongs_here(&pending, generation, &self.project.root) {
+                self.apply_local_settings(&pending.path);
+                self.spawn_sidecar_start(pending.path);
             }
         }
         if self.recs_loading || matches!(*self.job.lock().unwrap(), JobStatus::Working { .. }) {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
+    }
+
+    fn spawn_sidecar_start(&mut self, path: PathBuf) {
+        let sidecar = Arc::clone(&self.sidecar);
+        let job = Arc::clone(&self.job);
+        let hw = self.hardware.clone();
+        let tier = hardware::classify(&hw);
+        let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+        let current = Arc::clone(&self.job_generation);
+        *job.lock().unwrap() = JobStatus::Working {
+            label: "ligando o cérebro local…".into(),
+            done: 0,
+            total: 0,
+        };
+        std::thread::spawn(move || {
+            let result = sidecar
+                .lock()
+                .map_err(|_| "não consegui falar com o motor local".to_string())
+                .and_then(|mut side| side.start(&path, &hw, tier));
+            if current.load(std::sync::atomic::Ordering::SeqCst) != generation {
+                return;
+            }
+            *job.lock().unwrap() = match result {
+                Ok(msg) => JobStatus::Ready(msg),
+                Err(err) => JobStatus::Failed(err),
+            };
+        });
     }
 
     fn value(&self, key: &str) -> &str {
@@ -518,7 +567,9 @@ impl PainelApp {
                     self.start_local_server();
                 }
                 if ui.button("Desligar").clicked() {
-                    self.sidecar.stop();
+                    if let Ok(mut side) = self.sidecar.lock() {
+                        side.stop();
+                    }
                     *self.job.lock().unwrap() = JobStatus::Ready("Cérebro local desligado.".into());
                 }
             });
@@ -543,16 +594,18 @@ impl PainelApp {
     }
 
     fn apply_local_settings(&mut self, model_path: &std::path::Path) {
+        let port = self.sidecar.lock().map(|s| s.port).unwrap_or(sidecar::DEFAULT_PORT);
+        let layers = sidecar::gpu_layers_for(hardware::classify(&self.hardware));
         self.values.insert("local_llm_managed", "true".into());
         self.values
             .insert("local_llm_model", model_path.to_string_lossy().replace('\\', "/"));
+        self.values.insert("local_llm_gpu_layers", layers.to_string());
+        self.values.insert("local_llm_port", port.to_string());
         self.values.insert("brain_provider", "llamacpp".into());
         self.values.insert("fast_model", sidecar::LOCAL_ALIAS.into());
         self.values.insert("deep_model", sidecar::LOCAL_ALIAS.into());
-        self.values.insert(
-            "llamacpp_base_url",
-            format!("http://127.0.0.1:{}/v1", self.sidecar.port),
-        );
+        self.values
+            .insert("llamacpp_base_url", format!("http://127.0.0.1:{port}/v1"));
         self.notify("Pronto: salve para a Akemi usar o cérebro local.", OK);
     }
 
@@ -571,6 +624,9 @@ impl PainelApp {
             .unwrap_or(false);
         let job = Arc::clone(&self.job);
         let pending = Arc::clone(&self.pending_apply);
+        let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+        let current = Arc::clone(&self.job_generation);
+        let root = self.project.root.clone();
         std::thread::spawn(move || {
             *job.lock().unwrap() = JobStatus::Working {
                 label: "preparando o cérebro local…".into(),
@@ -581,9 +637,12 @@ impl PainelApp {
                 sidecar::download_server(&paths, nvidia, &job)?;
                 sidecar::download_model(&paths, &model, &job)
             })();
+            if current.load(std::sync::atomic::Ordering::SeqCst) != generation {
+                return;
+            }
             match result {
                 Ok(path) => {
-                    *pending.lock().unwrap() = Some(path);
+                    *pending.lock().unwrap() = Some(PendingApply { generation, root, path });
                     *job.lock().unwrap() = JobStatus::Ready("download pronto, ligando…".into());
                 }
                 Err(err) => *job.lock().unwrap() = JobStatus::Failed(err),
@@ -594,7 +653,8 @@ impl PainelApp {
     fn start_local_server(&mut self) {
         let model = self.value("local_llm_model").to_string();
         let path = if model.is_empty() {
-            self.selected_catalog_model().map(|m| self.sidecar.paths.model_path(&m))
+            self.selected_catalog_model()
+                .and_then(|m| self.sidecar.lock().ok().map(|s| s.paths.model_path(&m)))
         } else {
             Some(self.project.resolve(&model))
         };
@@ -602,16 +662,12 @@ impl PainelApp {
             self.notify("Baixe um modelo primeiro.", WARN);
             return;
         };
-        let tier = hardware::classify(&self.hardware);
-        match self.sidecar.start(&path, &self.hardware, tier) {
-            Ok(msg) => {
-                *self.job.lock().unwrap() = JobStatus::Ready(msg);
-            }
-            Err(err) => {
-                *self.job.lock().unwrap() = JobStatus::Failed(err);
-            }
-        }
+        self.spawn_sidecar_start(path);
     }
+}
+
+fn configured_port(raw: &str) -> u16 {
+    raw.trim().parse().unwrap_or(sidecar::DEFAULT_PORT)
 }
 
 // ================================================================ widgets
@@ -1473,5 +1529,28 @@ impl eframe::App for PainelApp {
                 ctx.request_repaint_after(Duration::from_millis(250));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn configured_port_reads_setting() {
+        assert_eq!(configured_port("8099"), 8099);
+        assert_eq!(configured_port(""), sidecar::DEFAULT_PORT);
+    }
+
+    #[test]
+    fn download_is_ignored_after_project_switch() {
+        let pending = PendingApply {
+            generation: 1,
+            root: PathBuf::from("C:/AkemiA"),
+            path: PathBuf::from("C:/AkemiA/data/llm/models/m.gguf"),
+        };
+        assert!(download_belongs_here(&pending, 1, &PathBuf::from("C:/AkemiA")));
+        assert!(!download_belongs_here(&pending, 2, &PathBuf::from("C:/AkemiA")));
+        assert!(!download_belongs_here(&pending, 1, &PathBuf::from("C:/AkemiB")));
     }
 }

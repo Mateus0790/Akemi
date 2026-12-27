@@ -478,6 +478,14 @@ pub const FIELDS: &[Field] = &[
         "8080",
         "",
     )),
+    adv(f(
+        Cerebro,
+        "local_llm_gpu_layers",
+        "Camadas do modelo na placa de vídeo",
+        Int { min: -1, max: 999 },
+        "-1",
+        "-1 = a Akemi escolhe. 0 = só processador. O painel grava isto ao baixar o modelo.",
+    )),
     f(Cerebro, "anthropic_api_key", "Chave da Anthropic", Secret, "", ""),
     f(
         Cerebro,

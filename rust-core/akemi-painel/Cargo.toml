@@ -17,5 +17,8 @@ serde_yaml = "0.9"
 ureq = { version = "2", features = ["json"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
 
+[dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = "0.15"

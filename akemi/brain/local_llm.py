@@ -86,15 +86,43 @@ def find_model(data_dir: Path, configured: str = "") -> Path | None:
     return None
 
 
-def gpu_layers_for_env() -> int:
-    """Sem detectar GPU daqui: o painel já escolheu o modelo. 0 = CPU, seguro no CI."""
+def gpu_layers_for_env() -> int | None:
+    """Override de ambiente, se alguém definiu AKEMI_LLM_GPU_LAYERS."""
     flag = os.environ.get("AKEMI_LLM_GPU_LAYERS", "").strip()
-    if flag:
-        try:
-            return max(0, int(flag))
-        except ValueError:
-            return 0
+    if not flag:
+        return None
+    try:
+        return max(0, int(flag))
+    except ValueError:
+        return None
+
+
+def detect_gpu_layers() -> int:
+    """99 se houver placa NVIDIA visível; senão 0. Sem nvidia-smi, fica na CPU."""
+    try:
+        out = subprocess.run(  # noqa: S603
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        if out.returncode == 0 and out.stdout.strip():
+            first = out.stdout.decode("utf-8", "replace").splitlines()[0].strip()
+            if float(first) >= 2048:
+                return 99
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return 0
     return 0
+
+
+def resolve_gpu_layers(settings: "Settings | None" = None) -> int:
+    """Camadas: variável de ambiente, depois o que o painel gravou, depois a placa."""
+    env = gpu_layers_for_env()
+    if env is not None:
+        return env
+    if settings is not None and int(getattr(settings, "local_llm_gpu_layers", -1)) >= 0:
+        return int(settings.local_llm_gpu_layers)
+    return detect_gpu_layers()
 
 
 def build_command(
@@ -107,7 +135,7 @@ def build_command(
     threads: int | None = None,
     ctx_size: int = 4096,
 ) -> LaunchPlan:
-    layers = gpu_layers_for_env() if gpu_layers is None else gpu_layers
+    layers = resolve_gpu_layers() if gpu_layers is None else gpu_layers
     n_threads = threads or max(1, min(8, os.cpu_count() or 1))
     args = (
         "--model",
@@ -177,7 +205,7 @@ class LocalLlamaServer:
                 model=str(model) if model else settings.local_llm_model,
             )
             return None
-        plan = build_command(server, model, port=port)
+        plan = build_command(server, model, port=port, gpu_layers=resolve_gpu_layers(settings))
         self.plan = plan
         logger.info("starting local llama-server", argv=plan.argv())
         self.proc = subprocess.Popen(plan.argv(), **_popen_kwargs())  # noqa: S603

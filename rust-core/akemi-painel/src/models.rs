@@ -246,8 +246,12 @@ pub fn download_url(model: &CatalogModel) -> String {
 pub fn discover(hw: &HardwareInfo) -> (Vec<Recommendation>, bool) {
     match fetch_huggingface() {
         Ok(online) if !online.is_empty() => {
+            let online = resolve_repo_files(online, classify(hw));
             let mut catalog = fallback_catalog();
             for item in online {
+                if item.filename.is_empty() {
+                    continue;
+                }
                 if !catalog
                     .iter()
                     .any(|c| c.repo == item.repo && c.filename == item.filename)
@@ -303,15 +307,15 @@ pub fn parse_hf_list(value: &serde_json::Value) -> Result<Vec<CatalogModel>, Str
             .pointer("/gguf/totalFileSize")
             .and_then(|v| v.as_u64())
             .unwrap_or_else(|| estimate_q4_size(params_b));
-        let filename = guess_filename(repo);
+        // O nome do arquivo só entra depois de ler a árvore do repositório.
         out.push(CatalogModel {
             id: repo.replace('/', "-").to_lowercase(),
             repo: repo.to_string(),
-            filename,
+            filename: String::new(),
             label: repo.rsplit('/').next().unwrap_or(repo).to_string(),
             params_b,
             size_bytes: size,
-            quant: "Q4_K_M".into(),
+            quant: String::new(),
         });
     }
     Ok(out)
@@ -343,9 +347,92 @@ pub fn estimate_q4_size(params_b: u32) -> u64 {
     (params_b as u64) * 60_000_000
 }
 
-fn guess_filename(repo: &str) -> String {
-    let base = repo.rsplit('/').next().unwrap_or(repo).replace(' ', "-");
-    format!("{base}-Q4_K_M.gguf")
+/// Arquivos `.gguf` da árvore `/api/models/{repo}/tree/main`.
+pub fn parse_tree_ggufs(value: &serde_json::Value) -> Vec<(String, u64)> {
+    let Some(arr) = value.as_array() else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for item in arr {
+        let kind = item.get("type").and_then(|v| v.as_str()).unwrap_or("file");
+        if kind != "file" {
+            continue;
+        }
+        let path = item.get("path").and_then(|v| v.as_str()).unwrap_or("");
+        let name = path.rsplit('/').next().unwrap_or(path);
+        let lower = name.to_lowercase();
+        if !lower.ends_with(".gguf") || lower.contains("mmproj") || lower.contains("imatrix") {
+            continue;
+        }
+        let size = item.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+        out.push((name.to_string(), size));
+    }
+    out
+}
+
+fn quant_of(filename: &str) -> String {
+    let upper = filename.to_uppercase();
+    for q in [
+        "Q8_0", "Q6_K", "Q5_K_M", "Q5_K_S", "Q5_0", "Q4_K_M", "Q4_K_S", "Q4_0", "IQ4_XS", "Q3_K_M", "Q2_K",
+    ] {
+        if upper.contains(q) {
+            return q.to_string();
+        }
+    }
+    "GGUF".into()
+}
+
+fn quant_preference(tier: Tier) -> &'static [&'static str] {
+    match tier {
+        Tier::StrongGpu => &["Q5_K_M", "Q6_K", "Q4_K_M", "Q5_K_S", "Q8_0", "Q4_K_S"],
+        Tier::MidGpu => &["Q4_K_M", "Q5_K_M", "Q4_K_S", "Q5_K_S", "Q4_0"],
+        Tier::CpuOnly | Tier::CloudRecommended => &["Q4_K_M", "Q4_K_S", "Q4_0", "IQ4_XS", "Q3_K_M"],
+    }
+}
+
+/// Escolhe um `.gguf` que existe no repositório, na quantização adequada ao PC.
+pub fn pick_gguf_file(files: &[(String, u64)], tier: Tier) -> Option<(String, u64, String)> {
+    if files.is_empty() {
+        return None;
+    }
+    for want in quant_preference(tier) {
+        if let Some((name, size)) = files.iter().find(|(n, _)| n.to_uppercase().contains(want)) {
+            return Some((name.clone(), *size, (*want).to_string()));
+        }
+    }
+    let (name, size) = files.iter().min_by_key(|(_, size)| *size)?;
+    Some((name.clone(), *size, quant_of(name)))
+}
+
+fn fetch_repo_tree(repo: &str) -> Result<Vec<(String, u64)>, String> {
+    let url = format!("https://huggingface.co/api/models/{repo}/tree/main");
+    let response = agent().get(&url).call().map_err(|e| e.to_string())?;
+    let value: serde_json::Value = response.into_json().map_err(|e| e.to_string())?;
+    Ok(parse_tree_ggufs(&value))
+}
+
+/// Completa cada repositório com um arquivo real. Sem arquivo, o modelo sai da lista.
+pub fn resolve_repo_files(models: Vec<CatalogModel>, tier: Tier) -> Vec<CatalogModel> {
+    let mut out = Vec::new();
+    for mut model in models {
+        if !model.filename.is_empty() {
+            out.push(model);
+            continue;
+        }
+        let Ok(files) = fetch_repo_tree(&model.repo) else {
+            continue;
+        };
+        let Some((filename, size, quant)) = pick_gguf_file(&files, tier) else {
+            continue;
+        };
+        model.filename = filename;
+        if size > 0 {
+            model.size_bytes = size;
+        }
+        model.quant = quant;
+        out.push(model);
+    }
+    out
 }
 
 /// Filtra o catálogo pelo orçamento. Público para testes.
@@ -430,6 +517,26 @@ mod tests {
         assert_eq!(parsed[0].repo, "Qwen/Qwen2.5-7B-Instruct-GGUF");
         assert_eq!(parsed[0].size_bytes, 4_700_000_000);
         assert_eq!(guess_params_b("foo-1.5b-bar"), 15);
+        assert!(parsed[0].filename.is_empty());
+    }
+
+    #[test]
+    fn pick_gguf_uses_real_filename_and_tier_quant() {
+        let tree = serde_json::json!([
+            {"type": "file", "path": "readme.md", "size": 10},
+            {"type": "file", "path": "model-q8_0.gguf", "size": 8_000_000_000u64},
+            {"type": "file", "path": "weird-name-Q4_K_M.gguf", "size": 4_100_000_000u64},
+            {"type": "file", "path": "model-Q5_K_M.gguf", "size": 5_200_000_000u64},
+            {"type": "file", "path": "mmproj-f16.gguf", "size": 100}
+        ]);
+        let files = parse_tree_ggufs(&tree);
+        assert_eq!(files.len(), 3);
+        let cpu = pick_gguf_file(&files, Tier::CpuOnly).unwrap();
+        assert_eq!(cpu.0, "weird-name-Q4_K_M.gguf");
+        assert_eq!(cpu.2, "Q4_K_M");
+        let strong = pick_gguf_file(&files, Tier::StrongGpu).unwrap();
+        assert_eq!(strong.0, "model-Q5_K_M.gguf");
+        assert!(pick_gguf_file(&[], Tier::CpuOnly).is_none());
     }
 
     #[test]
