@@ -20,8 +20,14 @@ def test_only_listed_keys_can_change():
     assert coerce("vida_enabled", "true") is True
     assert coerce("owner_name", "  Ana   Clara ") == "Ana Clara"
     assert coerce("memory_keep_days", "10") == 10.0
-    for key, value in (("nvidia_api_key", "x"), ("github_token", "x"), ("oficina_repo_dir", "/"),
-                       ("vida_enabled", "talvez"), ("memory_keep_days", 0), ("owner_name", "")):
+    for key, value in (
+        ("nvidia_api_key", "x"),
+        ("github_token", "x"),
+        ("oficina_repo_dir", "/"),
+        ("vida_enabled", "talvez"),
+        ("memory_keep_days", 0),
+        ("owner_name", ""),
+    ):
         with pytest.raises(PanelError):
             coerce(key, value)
 
@@ -68,8 +74,9 @@ def _request(url, *, token=None, body=None, host=None):
 @pytest.fixture
 def server():
     saved = []
-    panel = PanelServer(lambda: {"humor": "neutra"}, lambda ch: saved.append(ch) or {"ok": True},
-                        token="token-de-teste-123456", port=0)
+    panel = PanelServer(
+        lambda: {"humor": "neutra"}, lambda ch: saved.append(ch) or {"ok": True}, token="token-de-teste-123456", port=0
+    )
     panel.start()
     yield panel, saved, f"http://127.0.0.1:{panel.port}"
     panel.stop()
@@ -115,8 +122,16 @@ class RecordingTTS(TTSEngine):
 
 
 def _akemi(tmp_path, responder=None, **kw):
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0, painel_port=0, **kw)
+    settings = Settings(
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        painel_port=0,
+        **kw,
+    )
     llm = EchoProvider(responder or (lambda msgs, json_mode: "Poxa, vou sentir falta disso."))
     tts = RecordingTTS()
     return Akemi(settings, fast=llm, deep=llm, tts=tts, persist=False), tts
@@ -194,7 +209,8 @@ async def test_panel_end_to_end_over_http(tmp_path):
     status, body = await asyncio.to_thread(_request, base + "/api/estado", token=token)
     assert status == 200 and json.loads(body)["humor"]
     status, body = await asyncio.to_thread(
-        _request, base + "/api/salvar", token=token, body={"mudancas": {"memory_consolidate_enabled": False}})
+        _request, base + "/api/salvar", token=token, body={"mudancas": {"memory_consolidate_enabled": False}}
+    )
     await _settle(akemi)
     await akemi.stop()
     assert status == 200 and "Organizar a memória" in json.loads(body)["estado"]["desligadas"]

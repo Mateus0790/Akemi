@@ -105,10 +105,16 @@ async def test_bad_steps_are_refused_before_asking():
 @pytest.mark.asyncio
 async def test_confirmed_steps_run_without_asking_again_and_failures_are_told():
     reg, routines, calls = setup()
-    routines.add("fim do dia", routines.parse_steps([
-        {"acao": "fechar_programa", "args": {"nome": "Discord"}}, {"acao": "quebra"},
-        {"acao": "volume", "args": {"nivel": 10}},
-    ]))
+    routines.add(
+        "fim do dia",
+        routines.parse_steps(
+            [
+                {"acao": "fechar_programa", "args": {"nome": "Discord"}},
+                {"acao": "quebra"},
+                {"acao": "volume", "args": {"nivel": 10}},
+            ]
+        ),
+    )
     reply = await routines.run(routines.match("fim do dia"), Trust.OWNER)
     assert calls == [("fechar", "Discord"), ("volume", 10)]
     assert reply == "Fim do dia: Fechei Discord. Volume (10). Mas não deu: quebra (deu ruim)."
@@ -137,10 +143,12 @@ async def test_she_runs_a_routine_through_the_mind(tmp_path):
 
     said = []
     llm = EchoProvider(lambda m, j: "isso não devia ser chamado")
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        self_improve_interval_s=0)
-    akemi = Akemi(settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False,
-                  desktop_actions=False)
+    settings = Settings(
+        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0, self_improve_interval_s=0
+    )
+    akemi = Akemi(
+        settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False, desktop_actions=False
+    )
     akemi.routines.add("bom dia", akemi.routines.parse_steps([{"acao": "horario"}]))
     await akemi.start()
     try:

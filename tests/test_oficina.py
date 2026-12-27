@@ -68,10 +68,16 @@ def make(repos, tmp_path, replies, **kw):
 
     gh = FakeGitHub()
     oficina = Oficina(
-        repo_dir=work, repo="dono/akemi", token="tok-de-teste", llm=EchoProvider(responder), model="m",
-        data_dir=tmp_path / "data", remote_url=str(origin),
+        repo_dir=work,
+        repo="dono/akemi",
+        token="tok-de-teste",
+        llm=EchoProvider(responder),
+        model="m",
+        data_dir=tmp_path / "data",
+        remote_url=str(origin),
         test_cmd=kw.pop("test_cmd", [sys.executable, "-c", "import mod, sys; sys.exit(0 if mod.f() == 2 else 1)"]),
-        http=httpx.AsyncClient(transport=httpx.MockTransport(gh.handler)), **kw,
+        http=httpx.AsyncClient(transport=httpx.MockTransport(gh.handler)),
+        **kw,
     )
     return oficina, gh, calls, origin, work
 
@@ -140,8 +146,11 @@ async def test_refuses_to_publish_secrets(repos, tmp_path):
 async def test_tests_run_without_your_keys(repos, tmp_path, monkeypatch):
     monkeypatch.setenv("GITHUB_TOKEN", "segredo")
     monkeypatch.setenv("NVIDIA_API_KEY", "segredo")
-    check = [sys.executable, "-c",
-             "import os, sys; sys.exit(1 if {'GITHUB_TOKEN', 'NVIDIA_API_KEY'} & set(os.environ) else 0)"]
+    check = [
+        sys.executable,
+        "-c",
+        "import os, sys; sys.exit(1 if {'GITHUB_TOKEN', 'NVIDIA_API_KEY'} & set(os.environ) else 0)",
+    ]
     oficina, gh, _, _, _ = make(repos, tmp_path, [plan(2)], test_cmd=check)
     assert (await oficina.propose("faz f devolver 2")).status == "aberto"
 
@@ -153,10 +162,13 @@ async def test_tests_run_without_git_config_from_the_environment(repos, tmp_path
     monkeypatch.setenv("GIT_CONFIG_KEY_0", "http.https://github.com/.extraheader")
     monkeypatch.setenv("GIT_CONFIG_VALUE_0", "AUTHORIZATION: basic segredo")
     monkeypatch.setenv("GIT_CONFIG_PARAMETERS", "'http.extraheader'='segredo'")
-    check = [sys.executable, "-c",
-             "import os, subprocess, sys, tempfile; "
-             "sys.exit(1 if [k for k in os.environ if k.startswith('GIT_CONFIG_')] else "
-             "subprocess.run(['git', 'init', '-q', tempfile.mkdtemp()]).returncode)"]
+    check = [
+        sys.executable,
+        "-c",
+        "import os, subprocess, sys, tempfile; "
+        "sys.exit(1 if [k for k in os.environ if k.startswith('GIT_CONFIG_')] else "
+        "subprocess.run(['git', 'init', '-q', tempfile.mkdtemp()]).returncode)",
+    ]
     oficina, gh, _, _, _ = make(repos, tmp_path, [plan(2)], test_cmd=check)
     result = await oficina.propose("faz f devolver 2")
     assert result.status == "aberto", result.detail
@@ -171,9 +183,20 @@ async def test_daily_limit(repos, tmp_path):
 
 
 # ===================================================================== travas
-@pytest.mark.parametrize("path", ["../fora.py", "/etc/passwd", ".github/workflows/ci.yml", ".env",
-                                  "akemi/safety/moderation.py", "akemi/oficina/patch.py", "data/memory.sqlite3",
-                                  "akemi/brain/persona.yaml", "script.sh"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../fora.py",
+        "/etc/passwd",
+        ".github/workflows/ci.yml",
+        ".env",
+        "akemi/safety/moderation.py",
+        "akemi/oficina/patch.py",
+        "data/memory.sqlite3",
+        "akemi/brain/persona.yaml",
+        "script.sh",
+    ],
+)
 def test_bad_paths_are_refused(path):
     with pytest.raises(PatchError):
         check_path(path)
@@ -213,8 +236,15 @@ def test_oficina_needs_to_be_turned_on(tmp_path):
 
 def test_opening_a_pr_always_asks_and_is_never_initiative(tmp_path, repos):
     _, work = repos
-    s = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, oficina_enabled=True,
-                 github_token="tok", oficina_repo_dir=work, initiative_actions=["criar_tarefa", "abrir_pr"])
+    s = Settings(
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        oficina_enabled=True,
+        github_token="tok",
+        oficina_repo_dir=work,
+        initiative_actions=["criar_tarefa", "abrir_pr"],
+    )
     akemi = Akemi(s, fast=EchoProvider(), persist=False, desktop_actions=False)
     action = akemi.actions.get("abrir_pr")
     assert akemi.oficina is not None and action is not None

@@ -4,8 +4,14 @@ Lê o mesmo ``mcp.json`` do Claude Desktop, Cursor e VS Code::
 
     {
       "mcpServers": {
-        "arquivos": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/voce/Documents"]},
-        "github": {"url": "https://api.githubcopilot.com/mcp/", "headers": {"Authorization": "Bearer ${GITHUB_TOKEN}"}}
+        "arquivos": {
+          "command": "npx",
+          "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/voce/Documents"]
+        },
+        "github": {
+          "url": "https://api.githubcopilot.com/mcp/",
+          "headers": {"Authorization": "Bearer ${GITHUB_TOKEN}"}
+        }
       }
     }
 
@@ -99,6 +105,7 @@ def env_for_config(dotenv_path: Path | str = ".env") -> dict[str, str]:
 
 def _expand(value: Any, env: Mapping[str, str], missing: set[str]) -> Any:
     if isinstance(value, str):
+
         def sub(m: re.Match) -> str:
             if m.group(1) not in env:
                 missing.add(m.group(1))
@@ -118,7 +125,9 @@ def _str_list(value: Any) -> list[str]:
     return [str(v) for v in value or [] if str(v).strip()]
 
 
-def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str = "") -> tuple[list[ServerConfig], list[str]]:
+def parse_config(
+    data: Any, *, env: Mapping[str, str] | None = None, source: str = ""
+) -> tuple[list[ServerConfig], list[str]]:
     """Lê o conteúdo de um ``mcp.json``. Devolve (servidores, problemas)."""
     env = env if env is not None else env_for_config()
     problems: list[str] = []
@@ -128,7 +137,7 @@ def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str
     if servers is None and isinstance(data.get("mcp"), dict):  # VS Code settings.json
         servers = data["mcp"].get("servers")
     if not isinstance(servers, dict):
-        return [], [f"{source}: faltou a chave \"mcpServers\""]
+        return [], [f'{source}: faltou a chave "mcpServers"']
     out: list[ServerConfig] = []
     for name, raw in servers.items():
         if not isinstance(raw, dict):
@@ -142,16 +151,19 @@ def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str
             problems.append(f"{name}: variáveis sem valor: {', '.join(sorted(missing))}")
         kind = str(entry.get("type") or entry.get("transport") or "").lower()
         if kind == "sse":
-            problems.append(f"{name}: o transporte SSE antigo não é suportado; use a URL Streamable HTTP (geralmente termina em /mcp)")
+            problems.append(
+                f"{name}: o transporte SSE antigo não é suportado; "
+                "use a URL Streamable HTTP (geralmente termina em /mcp)"
+            )
             continue
         url = str(entry.get("url") or entry.get("serverUrl") or "").strip()
         command = str(entry.get("command") or "").strip()
         if not url and not command:
-            problems.append(f"{name}: precisa de \"command\" (programa) ou \"url\" (servidor HTTP)")
+            problems.append(f'{name}: precisa de "command" (programa) ou "url" (servidor HTTP)')
             continue
         confirm = _CONFIRM_ALIASES.get(str(entry.get("confirmar") or entry.get("confirm") or "auto").lower(), "")
         if confirm not in CONFIRM_MODES:
-            problems.append(f"{name}: \"confirmar\" deve ser auto, sempre ou nunca (usei sempre)")
+            problems.append(f'{name}: "confirmar" deve ser auto, sempre ou nunca (usei sempre)')
             confirm = "sempre"
         trust_read_only = bool(
             entry.get("confiar_leitura", entry.get("trust_read_only", entry.get("trustReadOnly", False)))
@@ -162,26 +174,30 @@ def parse_config(data: Any, *, env: Mapping[str, str] | None = None, source: str
             timeout_s = float(timeout) if timeout not in (None, "") else None
         except (TypeError, ValueError):
             timeout_s = None
-            problems.append(f"{name}: \"timeout\" precisa ser um número de segundos")
-        out.append(ServerConfig(
-            name=str(name),
-            command=command,
-            args=_str_list(entry.get("args")),
-            env={str(k): str(v) for k, v in (entry.get("env") or {}).items()},
-            cwd=str(entry.get("cwd") or ""),
-            url=url,
-            headers={str(k): str(v) for k, v in (entry.get("headers") or {}).items()},
-            confirm=confirm,
-            trust_read_only=trust_read_only,
-            only=_str_list(only) if only is not None else None,
-            block=_str_list(entry.get("bloquear", entry.get("block"))),
-            timeout_s=timeout_s,
-            source=source,
-        ))
+            problems.append(f'{name}: "timeout" precisa ser um número de segundos')
+        out.append(
+            ServerConfig(
+                name=str(name),
+                command=command,
+                args=_str_list(entry.get("args")),
+                env={str(k): str(v) for k, v in (entry.get("env") or {}).items()},
+                cwd=str(entry.get("cwd") or ""),
+                url=url,
+                headers={str(k): str(v) for k, v in (entry.get("headers") or {}).items()},
+                confirm=confirm,
+                trust_read_only=trust_read_only,
+                only=_str_list(only) if only is not None else None,
+                block=_str_list(entry.get("bloquear", entry.get("block"))),
+                timeout_s=timeout_s,
+                source=source,
+            )
+        )
     return out, problems
 
 
-def load_config(paths: Iterable[Path | str], *, env: Mapping[str, str] | None = None) -> tuple[list[ServerConfig], list[str]]:
+def load_config(
+    paths: Iterable[Path | str], *, env: Mapping[str, str] | None = None
+) -> tuple[list[ServerConfig], list[str]]:
     """Junta os servidores de vários arquivos. Nome repetido: vale o primeiro."""
     env = env if env is not None else env_for_config()
     servers: dict[str, ServerConfig] = {}
@@ -335,8 +351,9 @@ class MCPHub:
             return
         st.session, st.error, st.backoff_s = session, "", 30.0
         self._register(st, tools)
-        logger.info("mcp server connected", server=cfg.name, tools=len(st.actions),
-                    info=session.server_info.get("name", ""))
+        logger.info(
+            "mcp server connected", server=cfg.name, tools=len(st.actions), info=session.server_info.get("name", "")
+        )
         self._health(st, True, f"{len(st.actions)} ferramenta(s)")
 
     def _register(self, st: ServerState, tools: list[Tool]) -> None:
@@ -380,9 +397,13 @@ class MCPHub:
             return f"Posso usar o {server} para {tool_name.replace('_', ' ')}{f' com {shown}' if shown else ''}?"
 
         return Action(
-            name, f"[app {server}] {desc}", run,
+            name,
+            f"[app {server}] {desc}",
+            run,
             tier_for(tool, st.config.confirm, st.config.trust_read_only),
-            describe_params(tool.input_schema), confirm=confirm, summarize=True,
+            describe_params(tool.input_schema),
+            confirm=confirm,
+            summarize=True,
         )
 
     async def start(self) -> None:

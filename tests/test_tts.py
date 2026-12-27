@@ -243,8 +243,15 @@ async def test_fish_streams_pcm_with_voice_and_model():
         return pcm_response([b"\x01", b"\x00\x02\x00", b"\x03"])
 
     player = FakePlayer()
-    tts = FishAudioTTS("chave", voice_id="voz-akemi", speed=1.1, client=fish_client(handler),
-                       player=player, sample_rate=24000, block_ms=0)
+    tts = FishAudioTTS(
+        "chave",
+        voice_id="voz-akemi",
+        speed=1.1,
+        client=fish_client(handler),
+        player=player,
+        sample_rate=24000,
+        block_ms=0,
+    )
     await tts.speak("Oi, Mateus!")
     assert seen["url"] == "https://api.fish.audio/v1/tts"
     assert seen["auth"] == "Bearer chave" and seen["model"] == "s2.1-pro"
@@ -275,9 +282,15 @@ async def test_fish_without_voice_id_uses_default_voice():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("status", "expected"), [
-    (401, "FISH_API_KEY"), (402, "créditos"), (404, "FISH_VOICE_ID"), (503, "fora do ar"),
-])
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (401, "FISH_API_KEY"),
+        (402, "créditos"),
+        (404, "FISH_VOICE_ID"),
+        (503, "fora do ar"),
+    ],
+)
 async def test_fish_http_errors_are_explained(status, expected):
     import httpx
 
@@ -368,8 +381,15 @@ def test_build_tts_fish_with_local_backup(tmp_path):
     model, voices = tmp_path / "k.onnx", tmp_path / "v.bin"
     model.write_bytes(b"x")
     voices.write_bytes(b"x")
-    s = Settings(_env_file=None, tts_engine="fish", fish_api_key="k", fish_voice_id="abc",
-                 fish_model="s2.1-pro-free", kokoro_model_path=model, kokoro_voices_path=voices)
+    s = Settings(
+        _env_file=None,
+        tts_engine="fish",
+        fish_api_key="k",
+        fish_voice_id="abc",
+        fish_model="s2.1-pro-free",
+        kokoro_model_path=model,
+        kokoro_voices_path=voices,
+    )
     tts = build_tts(s)
     assert isinstance(tts, ResilientTTS) and isinstance(tts.engine, FishAudioTTS)
     assert tts.engine.voice_id == "abc" and tts.engine.model == "s2.1-pro-free"
@@ -384,8 +404,12 @@ def test_fallback_voice_choice(tmp_path):
     piper = tmp_path / "p.onnx"
     piper.write_bytes(b"x")
     assert fallback_voice(Settings(_env_file=None, tts_engine="fish", **nothing)) == "console"
-    assert fallback_voice(Settings(_env_file=None, tts_engine="fish", kokoro_model_path=tmp_path / "x",
-                                   piper_model_path=piper)) == "piper"
+    assert (
+        fallback_voice(
+            Settings(_env_file=None, tts_engine="fish", kokoro_model_path=tmp_path / "x", piper_model_path=piper)
+        )
+        == "piper"
+    )
     assert fallback_voice(Settings(_env_file=None, tts_engine="piper", piper_model_path=piper)) == "console"
     assert fallback_voice(Settings(_env_file=None, tts_engine="kokoro", tts_fallback="piper")) == "piper"
     assert fallback_voice(Settings(_env_file=None, tts_engine="piper", tts_fallback="piper")) == "console"
@@ -410,8 +434,9 @@ async def test_missing_fish_key_degrades_to_backup_at_startup():
 
     backup = Backup()
     health = []
-    tts = ResilientTTS(FishAudioTTS("", player=FakePlayer()), fallback=backup,
-                       on_health=lambda ok, why: health.append((ok, why)))
+    tts = ResilientTTS(
+        FishAudioTTS("", player=FakePlayer()), fallback=backup, on_health=lambda ok, why: health.append((ok, why))
+    )
     await tts.warmup()
     assert backup.warm and tts.degraded
     assert health and health[0][0] is False and "FISH_API_KEY" in health[0][1]
@@ -435,11 +460,18 @@ async def test_elevenlabs_streams_pcm_with_voice_and_model():
         return pcm_response([b"\x01", b"\x00\x02\x00", b"\x03"])
 
     player = FakePlayer()
-    tts = ElevenLabsTTS("chave", voice_id="voz-akemi", speed=1.1, stability=0.4, language="pt",
-                        client=fish_client(handler), player=player, block_ms=0)
+    tts = ElevenLabsTTS(
+        "chave",
+        voice_id="voz-akemi",
+        speed=1.1,
+        stability=0.4,
+        language="pt",
+        client=fish_client(handler),
+        player=player,
+        block_ms=0,
+    )
     await tts.speak("Oi, Mateus!")
-    assert seen["url"] == ("https://api.elevenlabs.io/v1/text-to-speech/voz-akemi/stream"
-                           "?output_format=pcm_24000")
+    assert seen["url"] == ("https://api.elevenlabs.io/v1/text-to-speech/voz-akemi/stream" "?output_format=pcm_24000")
     assert seen["key"] == "chave"
     body = seen["body"]
     assert body["text"] == "Oi, Mateus!" and body["model_id"] == "eleven_multilingual_v2"
@@ -467,15 +499,18 @@ async def test_elevenlabs_default_settings_send_only_text_and_model():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(("status", "detail", "expected"), [
-    (401, {"status": "invalid_api_key", "message": "Invalid API key"}, "ELEVENLABS_API_KEY"),
-    (401, {"status": "quota_exceeded", "message": "no credits"}, "créditos"),
-    (401, {"status": "missing_permissions", "message": "nope"}, "Text to Speech"),
-    (404, {"status": "voice_not_found", "message": "nope"}, "ELEVENLABS_VOICE_ID"),
-    (403, {"status": "x", "message": "output_format pcm_44100 requires Pro"}, "ELEVENLABS_SAMPLE_RATE=24000"),
-    (429, {"status": "too_many_concurrent_requests", "message": "x"}, "devagar"),
-    (503, {"status": "x", "message": "x"}, "fora do ar"),
-])
+@pytest.mark.parametrize(
+    ("status", "detail", "expected"),
+    [
+        (401, {"status": "invalid_api_key", "message": "Invalid API key"}, "ELEVENLABS_API_KEY"),
+        (401, {"status": "quota_exceeded", "message": "no credits"}, "créditos"),
+        (401, {"status": "missing_permissions", "message": "nope"}, "Text to Speech"),
+        (404, {"status": "voice_not_found", "message": "nope"}, "ELEVENLABS_VOICE_ID"),
+        (403, {"status": "x", "message": "output_format pcm_44100 requires Pro"}, "ELEVENLABS_SAMPLE_RATE=24000"),
+        (429, {"status": "too_many_concurrent_requests", "message": "x"}, "devagar"),
+        (503, {"status": "x", "message": "x"}, "fora do ar"),
+    ],
+)
 async def test_elevenlabs_http_errors_are_explained(status, detail, expected):
     import httpx
 
@@ -509,17 +544,21 @@ async def test_elevenlabs_offline_raises_so_the_backup_voice_speaks():
             self.said.append(text)
 
     backup = Backup()
-    tts = ResilientTTS(ElevenLabsTTS("k", voice_id="v", client=fish_client(handler), player=FakePlayer()),
-                       fallback=backup)
+    tts = ResilientTTS(
+        ElevenLabsTTS("k", voice_id="v", client=fish_client(handler), player=FakePlayer()), fallback=backup
+    )
     await tts.speak("a frase não se perde")
     assert backup.said == ["a frase não se perde"]
 
 
-@pytest.mark.parametrize(("kwargs", "expected"), [
-    ({"api_key": ""}, "ELEVENLABS_API_KEY"),
-    ({"api_key": "k"}, "ELEVENLABS_VOICE_ID"),
-    ({"api_key": "k", "voice_id": "v", "sample_rate": 12345}, "ELEVENLABS_SAMPLE_RATE"),
-])
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"api_key": ""}, "ELEVENLABS_API_KEY"),
+        ({"api_key": "k"}, "ELEVENLABS_VOICE_ID"),
+        ({"api_key": "k", "voice_id": "v", "sample_rate": 12345}, "ELEVENLABS_SAMPLE_RATE"),
+    ],
+)
 def test_elevenlabs_missing_config_is_explained(kwargs, expected):
     from akemi.tts.elevenlabs_engine import ElevenLabsError, ElevenLabsTTS
 
@@ -535,9 +574,16 @@ def test_build_tts_elevenlabs_with_local_backup(tmp_path):
 
     piper = tmp_path / "p.onnx"
     piper.write_bytes(b"x")
-    s = Settings(_env_file=None, tts_engine="elevenlabs", elevenlabs_api_key="k", elevenlabs_voice_id="abc",
-                 elevenlabs_model="eleven_flash_v2_5", elevenlabs_speed=0.9,
-                 kokoro_model_path=tmp_path / "x", piper_model_path=piper)
+    s = Settings(
+        _env_file=None,
+        tts_engine="elevenlabs",
+        elevenlabs_api_key="k",
+        elevenlabs_voice_id="abc",
+        elevenlabs_model="eleven_flash_v2_5",
+        elevenlabs_speed=0.9,
+        kokoro_model_path=tmp_path / "x",
+        piper_model_path=piper,
+    )
     tts = build_tts(s)
     assert isinstance(tts, ResilientTTS) and isinstance(tts.engine, ElevenLabsTTS)
     assert tts.engine.voice_id == "abc" and tts.engine.model == "eleven_flash_v2_5" and tts.engine.speed == 0.9

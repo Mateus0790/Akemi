@@ -64,9 +64,7 @@ class OpenAICompatibleEmbedder(Embedder):
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
-        self._client = client or httpx.AsyncClient(
-            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout
-        )
+        self._client = client or httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout)
 
     async def embed(self, texts: list[str], purpose: Purpose = "passage") -> list[np.ndarray]:
         if not texts:

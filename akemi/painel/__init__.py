@@ -60,41 +60,73 @@ class Value:
 
 
 FEATURES: tuple[Feature, ...] = (
-    Feature("vida_enabled", "Acompanhar sua vida",
-            "Anota seus planos e datas importantes e depois pergunta como foi.", live=True),
-    Feature("initiative_enabled", "Iniciativa",
-            "Faz sozinha ações seguras (lembrete, música, volume) e te conta o que fez.", live=True),
-    Feature("self_improve_autonomous", "Mudar sozinha",
-            "Muda o próprio jeito com base nas conversas. Desligado, as mudanças esperam você aprovar.",
-            live=True),
-    Feature("memory_consolidate_enabled", "Organizar a memória",
-            "Resume as lembranças antigas para lembrar melhor do que importa.", live=True),
-    Feature("files_enabled", "Analisar arquivos",
-            "Lê arquivos e pastas que você liberou e te conta o que achou.", live=False),
-    Feature("mcp_enabled", "Apps por MCP",
-            "Usa ferramentas de outros apps (arquivos, navegador, GitHub...).", live=False),
-    Feature("voice_id_enabled", "Reconhecer sua voz",
-            "Sabe quando é você no microfone e quando é outra pessoa.", live=False),
-    Feature("oficina_enabled", "Oficina",
-            "Muda o próprio código e abre um PR para você revisar.", live=False),
-    Feature("bug_report_enabled", "Reportar bugs (opcional)",
-            "Quando algo quebra, monta um relatório técnico limpo (sem conversa, memória "
-            "ou chaves) e mostra para você aprovar, editar ou descartar antes de virar "
-            "issue no repositório original. Nada sai sem você aprovar.", live=True),
-    Feature("obs_enabled", "Clipes no OBS", "Salva clipes quando você pede (\"clipa isso\").", live=False),
-    Feature("secretaria_enabled", "Secretária nos chats",
-            "Responde quem te manda mensagem (WhatsApp, Telegram, Discord, Teams) quando você está "
-            "ocupado e anota os recados.", live=False),
+    Feature(
+        "vida_enabled",
+        "Acompanhar sua vida",
+        "Anota seus planos e datas importantes e depois pergunta como foi.",
+        live=True,
+    ),
+    Feature(
+        "initiative_enabled",
+        "Iniciativa",
+        "Faz sozinha ações seguras (lembrete, música, volume) e te conta o que fez.",
+        live=True,
+    ),
+    Feature(
+        "self_improve_autonomous",
+        "Mudar sozinha",
+        "Muda o próprio jeito com base nas conversas. Desligado, as mudanças esperam você aprovar.",
+        live=True,
+    ),
+    Feature(
+        "memory_consolidate_enabled",
+        "Organizar a memória",
+        "Resume as lembranças antigas para lembrar melhor do que importa.",
+        live=True,
+    ),
+    Feature(
+        "files_enabled",
+        "Analisar arquivos",
+        "Lê arquivos e pastas que você liberou e te conta o que achou.",
+        live=False,
+    ),
+    Feature(
+        "mcp_enabled", "Apps por MCP", "Usa ferramentas de outros apps (arquivos, navegador, GitHub...).", live=False
+    ),
+    Feature(
+        "voice_id_enabled", "Reconhecer sua voz", "Sabe quando é você no microfone e quando é outra pessoa.", live=False
+    ),
+    Feature("oficina_enabled", "Oficina", "Muda o próprio código e abre um PR para você revisar.", live=False),
+    Feature(
+        "bug_report_enabled",
+        "Reportar bugs (opcional)",
+        "Quando algo quebra, monta um relatório técnico limpo (sem conversa, memória "
+        "ou chaves) e mostra para você aprovar, editar ou descartar antes de virar "
+        "issue no repositório original. Nada sai sem você aprovar.",
+        live=True,
+    ),
+    Feature("obs_enabled", "Clipes no OBS", 'Salva clipes quando você pede ("clipa isso").', live=False),
+    Feature(
+        "secretaria_enabled",
+        "Secretária nos chats",
+        "Responde quem te manda mensagem (WhatsApp, Telegram, Discord, Teams) quando você está "
+        "ocupado e anota os recados.",
+        live=False,
+    ),
 )
 
 VALUES: tuple[Value, ...] = (
     Value("owner_name", "Seu nome", str, live=False, max_len=40),
-    Value("vida_absence_hours", "Ela sente saudade depois de (horas)", float, live=True,
-          minimum=1, maximum=720),
-    Value("memory_keep_days", "Resumir lembranças com mais de (dias)", float, live=True,
-          minimum=1, maximum=365),
-    Value("min_seconds_between_unprompted_speech", "Tempo mínimo entre falas espontâneas (segundos)",
-          float, live=True, minimum=10, maximum=3600),
+    Value("vida_absence_hours", "Ela sente saudade depois de (horas)", float, live=True, minimum=1, maximum=720),
+    Value("memory_keep_days", "Resumir lembranças com mais de (dias)", float, live=True, minimum=1, maximum=365),
+    Value(
+        "min_seconds_between_unprompted_speech",
+        "Tempo mínimo entre falas espontâneas (segundos)",
+        float,
+        live=True,
+        minimum=10,
+        maximum=3600,
+    ),
 )
 
 FEATURE_BY_KEY = {f.key: f for f in FEATURES}

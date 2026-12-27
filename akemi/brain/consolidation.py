@@ -162,7 +162,10 @@ async def consolidate(
             with origem("consolidacao"):
                 raw = await llm.complete(
                     [Message("user", _prompt(batch, owner, from_owner))],
-                    model=model, max_tokens=400, temperature=0.3, json_mode=True,
+                    model=model,
+                    max_tokens=400,
+                    temperature=0.3,
+                    json_mode=True,
                 )
         except ProviderError as exc:
             report.stopped = f"cérebro indisponível: {exc}"
@@ -177,9 +180,7 @@ async def consolidate(
         summary = scrub(summary)
         origin = "conversas" if from_owner else "de fora"
         when = time.strftime("%d/%m/%Y", time.localtime(batch[0].ts))
-        memory.replace_with_summary(
-            [ep.id for ep in batch], f"Resumo de {when} ({origin}): {summary}", ts=batch[0].ts
-        )
+        memory.replace_with_summary([ep.id for ep in batch], f"Resumo de {when} ({origin}): {summary}", ts=batch[0].ts)
         report.summaries += 1
         report.episodes += len(batch)
         if from_owner:
@@ -188,6 +189,7 @@ async def consolidate(
                 if (fact := _clean_fact(item, moderator)) and memory.add_fact(fact):
                     report.facts.append(fact)
     if report.summaries:
-        logger.info("memory consolidated", summaries=report.summaries, episodes=report.episodes,
-                    facts=len(report.facts))
+        logger.info(
+            "memory consolidated", summaries=report.summaries, episodes=report.episodes, facts=len(report.facts)
+        )
     return report

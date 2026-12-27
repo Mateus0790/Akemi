@@ -67,7 +67,7 @@ def test_bare_hours_are_the_next_one_but_written_hours_are_literal():
     assert parse_when("às 9h", NOW) == datetime(2026, 11, 7, 9, 0)  # "9h" é 9h
     assert parse_when("10 minutos", NOW) == datetime(2026, 11, 6, 14, 10)  # o modelo esquece o "daqui a"
     sentence = "me lembra de tirar a pizza daqui a dez minutos"
-    (start, end), = find_when(sentence, NOW).spans
+    ((start, end),) = find_when(sentence, NOW).spans
     assert sentence[start:end] == "daqui a dez minutos"
 
 
@@ -116,7 +116,9 @@ async def test_cancel_one_by_text_or_position():
     reg = registry(reminders)
     for minutes, text in ((10, "tirar a pizza"), (20, "ligar pro mecânico"), (30, "beber água")):
         await ask(reg, "lembrete", minutos=minutes, texto=text)
-    assert (await ask(reg, "cancelar_lembrete", qual="o do mecanico")).value == "Cancelei o lembrete de ligar pro mecânico."
+    assert (
+        await ask(reg, "cancelar_lembrete", qual="o do mecanico")
+    ).value == "Cancelei o lembrete de ligar pro mecânico."
     assert (await ask(reg, "cancelar_lembrete", qual="último")).value == "Cancelei o lembrete de beber água."
     assert (await ask(reg, "cancelar_lembrete", qual="1")).value == "Cancelei o lembrete de tirar a pizza."
     assert (await ask(reg, "cancelar_lembrete", qual="dentista")).status == "error"

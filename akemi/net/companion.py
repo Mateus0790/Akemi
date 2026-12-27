@@ -124,9 +124,7 @@ class CompanionHub:
     def authorized(self, msg: dict) -> bool:
         token = msg.get("token")
         return (
-            msg.get("type") == "hello"
-            and isinstance(token, str)
-            and hmac.compare_digest(token.encode(), self._token)
+            msg.get("type") == "hello" and isinstance(token, str) and hmac.compare_digest(token.encode(), self._token)
         )
 
     async def handle(self, msg: dict) -> None:
@@ -137,9 +135,7 @@ class CompanionHub:
                 self.focused = True
                 akemi.owner_say(text, source=SOURCE)
         elif kind == "owner_speech_started":
-            akemi.bus.publish(
-                Event("owner.speech_started", source=SOURCE, trust=Trust.OWNER, priority=Priority.URGENT)
-            )
+            akemi.bus.publish(Event("owner.speech_started", source=SOURCE, trust=Trust.OWNER, priority=Priority.URGENT))
         elif kind == "spoken":
             self.link.resolve(msg.get("id"), str(msg.get("status", "done")))
         elif kind in ("pause", "resume"):
@@ -158,8 +154,11 @@ class CompanionHub:
         self.name = name
         logger.info("phone connected", phone=name)
         await self.link.send(
-            "welcome", paused=self.akemi.pause.paused, owner=self.akemi.settings.owner_name,
-            nome=self.akemi.mind.persona.name, historico=self.history(),
+            "welcome",
+            paused=self.akemi.pause.paused,
+            owner=self.akemi.settings.owner_name,
+            nome=self.akemi.mind.persona.name,
+            historico=self.history(),
         )
         owner = self.akemi.settings.owner_name
         self.akemi.mind.ambient.append((time.time(), "celular", f"{owner} abriu o app no celular ({name})"))

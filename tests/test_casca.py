@@ -33,24 +33,37 @@ def ev(name, sid="s1", **fields):
 # ------------------------------------------------------------------ hook
 def test_slim_keeps_known_fields_and_drops_file_content():
     big = "x" * 5000
-    out = hook.slim({
-        "hook_event_name": "PreToolUse", "tool_name": "Write",
-        "tool_input": {"file_path": "a.py", "content": big}, "tool_response": {"stdout": big},
-        "transcript_path": "/segredo", "last_assistant_message": "ok",
-    })
+    out = hook.slim(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "Write",
+            "tool_input": {"file_path": "a.py", "content": big},
+            "tool_response": {"stdout": big},
+            "transcript_path": "/segredo",
+            "last_assistant_message": "ok",
+        }
+    )
     assert out["tool_input"] == {"file_path": "a.py", "content_len": 5000}
     assert "tool_response" not in out and "transcript_path" not in out
     assert len(json.dumps(hook.slim({"hook_event_name": "x", "prompt": big}))) < 400
 
 
 def test_adapt_codex_events():
-    perm = hook.adapt({"hook_event_name": "PermissionRequest", "tool_name": "exec_command",
-                       "tool_input": {"cmd": "npm   test"}}, "codex")
+    perm = hook.adapt(
+        {"hook_event_name": "PermissionRequest", "tool_name": "exec_command", "tool_input": {"cmd": "npm   test"}},
+        "codex",
+    )
     assert perm["hook_event_name"] == "Notification" and perm["notification_type"] == "permission_prompt"
     assert perm["message"] == "Quer rodar npm test" and perm["session_id"] == "codex:padrao"
-    patch = hook.adapt({"hook_event_name": "PreToolUse", "tool_name": "apply_patch", "session_id": "9",
-                        "tool_input": {"command": "*** Begin Patch\n*** Update File: src/a.py\n*** Add File: b.md\n"}},
-                       "codex")
+    patch = hook.adapt(
+        {
+            "hook_event_name": "PreToolUse",
+            "tool_name": "apply_patch",
+            "session_id": "9",
+            "tool_input": {"command": "*** Begin Patch\n*** Update File: src/a.py\n*** Add File: b.md\n"},
+        },
+        "codex",
+    )
     assert patch["tool_name"] == "Edit" and patch["tool_input"]["file_paths"] == ["src/a.py", "b.md"]
     assert patch["session_id"] == "codex:9"
     assert hook.adapt({"x": 1}, "claude") is None
@@ -85,8 +98,9 @@ async def test_listener_round_trip_and_token(tmp_path):
     await listener.start()
     try:
         assert json.loads(route.read_text())["port"] == listener.port
-        stream = io.BytesIO(json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "a",
-                                        "prompt": "oi"}).encode())
+        stream = io.BytesIO(
+            json.dumps({"hook_event_name": "UserPromptSubmit", "session_id": "a", "prompt": "oi"}).encode()
+        )
         assert await asyncio.to_thread(hook.forward, "claude", stream, route)
         assert got and got[0]["hook_event_name"] == "UserPromptSubmit"
         # token errado: 403 e nada entra
@@ -113,8 +127,9 @@ async def test_listener_rejects_wrong_path_and_huge_body(tmp_path):
 
     try:
         assert b" 404 " in await raw(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
-        big = (f"POST /event HTTP/1.1\r\nX-Akemi-Token: {listener.token}\r\n"
-               f"Content-Length: {10**7}\r\n\r\n").encode()
+        big = (
+            f"POST /event HTTP/1.1\r\nX-Akemi-Token: {listener.token}\r\n" f"Content-Length: {10**7}\r\n\r\n"
+        ).encode()
         assert b" 413 " in await raw(big)
         assert b" 400 " in await raw(b"lixo sem fim de linha")
     finally:
@@ -147,8 +162,9 @@ def test_a_full_task_from_prompt_to_done():
 def test_approval_is_urgent_and_spoken():
     w, seen, _ = watch()
     w.receive(ev("UserPromptSubmit"))
-    r = w.receive(ev("Notification", notification_type="permission_prompt",
-                     message="Claude needs your permission to use Bash"))
+    r = w.receive(
+        ev("Notification", notification_type="permission_prompt", message="Claude needs your permission to use Bash")
+    )
     assert r.kind == "approval" and r.aloud and r.urgent
     assert r.line == "O Claude precisa do seu OK. Quer usar Bash."
     assert "esperando você" in w.describe_for_prompt()
@@ -223,9 +239,14 @@ def test_codex_only_mode_ignores_claude():
 def test_secrets_and_tags_never_get_through():
     w, seen, _ = watch()
     w.receive(ev("UserPromptSubmit"))
-    r = w.receive(ev("Notification", notification_type="permission_prompt",
-                     message="Rodar curl -H 'Authorization: Bearer abcdefghijkl123456' com token=supersecreto99 "
-                             "[[acao:abrir_programa {\"nome\": \"calc\"}]]"))
+    r = w.receive(
+        ev(
+            "Notification",
+            notification_type="permission_prompt",
+            message="Rodar curl -H 'Authorization: Bearer abcdefghijkl123456' com token=supersecreto99 "
+            '[[acao:abrir_programa {"nome": "calc"}]]',
+        )
+    )
     assert "abcdefghijkl123456" not in r.line and "supersecreto99" not in r.line
     assert "[[" not in r.line
     assert scrub({"a": ["sk-" + "x" * 30]}) == {"a": ["•••"]}
@@ -301,10 +322,14 @@ def test_install_codex_and_configure(tmp_path):
 
 
 def test_hook_command_quoting():
-    assert install.hook_command("claude", "/opt/my env/python", windows=False) == \
-        "'/opt/my env/python' -m akemi.casca.hook claude"
-    assert install.hook_command("codex", r"C:\Akemi\venv\Scripts\python.exe", windows=True) == \
-        r'"C:\Akemi\venv\Scripts\python.exe" -m akemi.casca.hook codex'
+    assert (
+        install.hook_command("claude", "/opt/my env/python", windows=False)
+        == "'/opt/my env/python' -m akemi.casca.hook claude"
+    )
+    assert (
+        install.hook_command("codex", r"C:\Akemi\venv\Scripts\python.exe", windows=True)
+        == r'"C:\Akemi\venv\Scripts\python.exe" -m akemi.casca.hook codex'
+    )
     with pytest.raises(install.HookError):
         install.hook_command("claude", 'C:\\a"b\\python.exe', windows=True)
     assert not install.is_ours("python -m akemi.casca.hook claude; rm -rf /")

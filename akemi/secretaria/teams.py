@@ -44,8 +44,12 @@ DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
 TOKEN_FILE = "teams.json"
 
 BUSY_AVAILABILITY = {"Busy", "BusyIdle", "DoNotDisturb"}
-REASONS = {"InAMeeting": "numa reunião", "InACall": "numa ligação", "InAConferenceCall": "numa ligação",
-           "Presenting": "apresentando"}
+REASONS = {
+    "InAMeeting": "numa reunião",
+    "InACall": "numa ligação",
+    "InAConferenceCall": "numa ligação",
+    "Presenting": "apresentando",
+}
 TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -81,8 +85,15 @@ def parse_time(value: str | None) -> datetime | None:
 class TeamsAuth:
     """Login por código (device code) e renovação do acesso, sem segredo no app."""
 
-    def __init__(self, client_id: str, tenant: str, path: Path, *, client: httpx.AsyncClient | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        client_id: str,
+        tenant: str,
+        path: Path,
+        *,
+        client: httpx.AsyncClient | None = None,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
         if not client_id.strip():
             raise ValueError("faltou o TEAMS_CLIENT_ID")
         self.client_id = client_id.strip()
@@ -122,22 +133,26 @@ class TeamsAuth:
         if data.get("refresh_token"):
             self._save(str(data["refresh_token"]))
 
-    async def device_login(self, show: Callable[[str], None],
-                           sleep: Callable[[float], object] = asyncio.sleep) -> str:
+    async def device_login(self, show: Callable[[str], None], sleep: Callable[[float], object] = asyncio.sleep) -> str:
         """Mostra o código, espera você entrar e guarda o acesso. Devolve o nome da conta."""
-        resp = await self.client.post(f"{LOGIN}/{self.tenant}/oauth2/v2.0/devicecode",
-                                       data={"client_id": self.client_id, "scope": SCOPES})
+        resp = await self.client.post(
+            f"{LOGIN}/{self.tenant}/oauth2/v2.0/devicecode", data={"client_id": self.client_id, "scope": SCOPES}
+        )
         start = resp.json() if resp.content else {}
         if resp.status_code != 200 or "device_code" not in start:
             raise TeamsError(start.get("error_description") or f"a Microsoft recusou ({resp.status_code})")
-        show(f"Abra {start.get('verification_uri', 'https://microsoft.com/devicelogin')} e digite o código "
-             f"{start['user_code']} (vale por {int(start.get('expires_in', 900)) // 60} minutos).")
+        show(
+            f"Abra {start.get('verification_uri', 'https://microsoft.com/devicelogin')} e digite o código "
+            f"{start['user_code']} (vale por {int(start.get('expires_in', 900)) // 60} minutos)."
+        )
         interval = float(start.get("interval") or 5)
         deadline = self.clock() + float(start.get("expires_in") or 900)
         while self.clock() < deadline:
             await sleep(interval)
-            resp = await self.client.post(self._token_url, data={
-                "grant_type": DEVICE_GRANT, "client_id": self.client_id, "device_code": start["device_code"]})
+            resp = await self.client.post(
+                self._token_url,
+                data={"grant_type": DEVICE_GRANT, "client_id": self.client_id, "device_code": start["device_code"]},
+            )
             data = resp.json() if resp.content else {}
             if resp.status_code == 200 and data.get("access_token"):
                 self._access = str(data["access_token"])
@@ -160,8 +175,15 @@ class TeamsAuth:
         refresh = self._load().get("refresh_token")
         if not refresh:
             raise TeamsAuthError("sem login: rode akemi --teams-login")
-        resp = await self.client.post(self._token_url, data={
-            "grant_type": "refresh_token", "client_id": self.client_id, "refresh_token": refresh, "scope": SCOPES})
+        resp = await self.client.post(
+            self._token_url,
+            data={
+                "grant_type": "refresh_token",
+                "client_id": self.client_id,
+                "refresh_token": refresh,
+                "scope": SCOPES,
+            },
+        )
         data = resp.json() if resp.content else {}
         if resp.status_code != 200 or not data.get("access_token"):
             if data.get("error") in ("invalid_grant", "interaction_required", "invalid_client"):
@@ -177,9 +199,16 @@ class TeamsAuth:
 
 # ================================================================ conversas
 class TeamsChats:
-    def __init__(self, secretaria: Secretaria, auth: TeamsAuth, *, interval_s: float = 15.0,
-                 presence: bool = True, groups: bool = False,
-                 now: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
+    def __init__(
+        self,
+        secretaria: Secretaria,
+        auth: TeamsAuth,
+        *,
+        interval_s: float = 15.0,
+        presence: bool = True,
+        groups: bool = False,
+        now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    ) -> None:
         self.secretaria = secretaria
         self.auth = auth
         self.interval_s = max(5.0, float(interval_s))
@@ -197,7 +226,8 @@ class TeamsChats:
             token = await self.auth.token(force=attempt == 1)
             try:
                 resp = await self.auth.client.request(
-                    method, f"{GRAPH}{path}", headers={"Authorization": f"Bearer {token}"}, **kw)
+                    method, f"{GRAPH}{path}", headers={"Authorization": f"Bearer {token}"}, **kw
+                )
             except httpx.HTTPError as exc:
                 raise TeamsError(f"{path} falhou ({type(exc).__name__})") from None
             if resp.status_code == 401:
@@ -227,8 +257,15 @@ class TeamsChats:
             self.since = self.now()  # o que chegou antes de ela ligar fica com você
         if self.presence:
             await self._check_presence()
-        chats = await self._request("GET", "/me/chats", params={
-            "$expand": "lastMessagePreview", "$orderby": "lastMessagePreview/createdDateTime desc", "$top": "20"})
+        chats = await self._request(
+            "GET",
+            "/me/chats",
+            params={
+                "$expand": "lastMessagePreview",
+                "$orderby": "lastMessagePreview/createdDateTime desc",
+                "$top": "20",
+            },
+        )
         for chat in chats.get("value") or []:
             kind = chat.get("chatType")
             if kind != "oneOnOne" and not (self.groups and kind == "group"):
@@ -254,15 +291,21 @@ class TeamsChats:
             user = (m.get("from") or {}).get("user") or {}
             if not user.get("id"):
                 continue  # app, bot ou aviso do sistema
-            contact = Mensagem(str(user.get("displayName") or "alguém")[:80], html_to_text(m.get("body")),
-                               "teams", cid, grupo=chat.get("chatType") != "oneOnOne")
+            contact = Mensagem(
+                str(user.get("displayName") or "alguém")[:80],
+                html_to_text(m.get("body")),
+                "teams",
+                cid,
+                grupo=chat.get("chatType") != "oneOnOne",
+            )
             if user["id"] == self.me_id:
                 self.secretaria.took_over(contact)  # você respondeu: ela sai de cena
                 continue
             reply = await self.secretaria.receive(contact)
             if reply:
-                sent = await self._request("POST", f"/chats/{cid}/messages",
-                                           json={"body": {"contentType": "text", "content": assinar(reply)}})
+                sent = await self._request(
+                    "POST", f"/chats/{cid}/messages", json={"body": {"contentType": "text", "content": assinar(reply)}}
+                )
                 if sent.get("id"):
                     self._mine.append(sent["id"])
                 self.answered += 1

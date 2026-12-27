@@ -45,8 +45,13 @@ async def until(cond, timeout=3.0):
 @pytest_asyncio.fixture
 async def core(tmp_path):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0, akemi_token=TOKEN,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        akemi_token=TOKEN,
         mic_enabled=True,  # deve ser desligado no servidor
     )
     llm = EchoProvider(lambda m, j: '{"decision": "ignore"}' if j else "Oi!")
@@ -238,11 +243,18 @@ class FakePC:
         self.launched, self.closed = [], []
         self.windows = [Window(7, "Spotify Premium", "Spotify")]
         self.actions = ActionRegistry()
-        menu = StartMenu(loader=lambda: [StartApp("Discord", "com.squirrel.Discord.Discord")],
-                         launcher=self.launched.append)
-        register_desktop_actions(self.actions, start_menu=menu, press=lambda vk, n: None,
-                                 windows=lambda: self.windows, close=self.closed.append, open_url=lambda u: None,
-                                 system=FakeBattery())
+        menu = StartMenu(
+            loader=lambda: [StartApp("Discord", "com.squirrel.Discord.Discord")], launcher=self.launched.append
+        )
+        register_desktop_actions(
+            self.actions,
+            start_menu=menu,
+            press=lambda vk, n: None,
+            windows=lambda: self.windows,
+            close=self.closed.append,
+            open_url=lambda u: None,
+            system=FakeBattery(),
+        )
 
 
 def pc_responder(msgs, json_mode):
@@ -261,8 +273,13 @@ def pc_responder(msgs, json_mode):
 @pytest_asyncio.fixture
 async def pc_core(tmp_path):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0, akemi_token=TOKEN,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        akemi_token=TOKEN,
     )
     llm = EchoProvider(pc_responder)
     server = build(settings, fast=llm, deep=llm, persist=False)

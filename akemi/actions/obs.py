@@ -59,8 +59,14 @@ NOT_FOUND = "não achei o OBS (ele está aberto, com o servidor WebSocket ligado
 class OBSClient:
     """Uma conversa curta com o OBS: conecta, identifica, faz pedidos e fecha."""
 
-    def __init__(self, url: str = "ws://127.0.0.1:4455", password: str = "", *, timeout: float = 5.0,
-                 connect: Callable[..., Any] | None = None) -> None:
+    def __init__(
+        self,
+        url: str = "ws://127.0.0.1:4455",
+        password: str = "",
+        *,
+        timeout: float = 5.0,
+        connect: Callable[..., Any] | None = None,
+    ) -> None:
         self.url = url
         self.password = password
         self.timeout = timeout
@@ -146,14 +152,20 @@ class Clipper:
         status = (await self.client.run(("GetReplayBufferStatus", None)))[0]
         if not status.get("outputActive"):
             if not self.autostart:
-                return "O replay buffer do OBS está desligado. Liga ele (ou deixa OBS_REPLAY_AUTOSTART=true) que eu clipo."
+                return (
+                    "O replay buffer do OBS está desligado. Liga ele (ou deixa OBS_REPLAY_AUTOSTART=true) que eu clipo."
+                )
             try:
                 await self.client.run(("StartReplayBuffer", None))
             except OBSError as exc:
-                return (f"Não consegui ligar o replay buffer do OBS: {exc}. Veja se a Gravação de Replay "
-                        "está ativada em Configurações > Saída.")
-            return ("O replay buffer do OBS estava desligado, então não tinha nada para salvar. Liguei agora: "
-                    "do próximo clipe em diante funciona.")
+                return (
+                    f"Não consegui ligar o replay buffer do OBS: {exc}. Veja se a Gravação de Replay "
+                    "está ativada em Configurações > Saída."
+                )
+            return (
+                "O replay buffer do OBS estava desligado, então não tinha nada para salvar. Liguei agora: "
+                "do próximo clipe em diante funciona."
+            )
         await self.client.run(("SaveReplayBuffer", None))
         await asyncio.sleep(self.saved_wait_s)  # o OBS grava o arquivo em segundo plano
         try:
@@ -176,7 +188,9 @@ class Clipper:
 
 def register_obs_actions(registry: ActionRegistry, clipper: Clipper) -> None:
     @registry.register(
-        "clipar", "salva os últimos segundos da tela num clipe (replay buffer do OBS)", speak_result=True,
+        "clipar",
+        "salva os últimos segundos da tela num clipe (replay buffer do OBS)",
+        speak_result=True,
         example=("clipa isso!", "[[acao:clipar]]"),
     )
     async def clipar() -> str:

@@ -42,9 +42,11 @@ def contains(haystack: str, needle: str) -> bool:
         return False
     for size in {n, n + 1, max(1, n - 1)}:
         for i in range(len(words) - size + 1):
-            window = " ".join(words[i:i + size])
-            if abs(len(window) - len(needle)) <= max(2, len(needle) // 5) and \
-                    SequenceMatcher(None, window, needle).ratio() >= FUZZY:
+            window = " ".join(words[i : i + size])
+            if (
+                abs(len(window) - len(needle)) <= max(2, len(needle) // 5)
+                and SequenceMatcher(None, window, needle).ratio() >= FUZZY
+            ):
                 return True
     return False
 
@@ -103,10 +105,10 @@ class Lookout:
 
 def register_lookout_actions(registry: ActionRegistry, lookout: Lookout, can_see: Callable[[], bool]) -> None:
     @registry.register(
-        "vigiar_tela", "fica de olho na tela e avisa o dono quando um texto aparecer (download, fila, mensagem)",
+        "vigiar_tela",
+        "fica de olho na tela e avisa o dono quando um texto aparecer (download, fila, mensagem)",
         params={"texto": "o texto que vai aparecer na tela"},
-        example=("me avisa quando aparecer download concluído",
-                 '[[acao:vigiar_tela {"texto": "download concluído"}]]'),
+        example=("me avisa quando aparecer download concluído", '[[acao:vigiar_tela {"texto": "download concluído"}]]'),
     )
     def vigiar_tela(texto: str) -> str:
         if not can_see():
@@ -114,8 +116,11 @@ def register_lookout_actions(registry: ActionRegistry, lookout: Lookout, can_see
         watch = lookout.add(texto)
         return f'Deixa comigo, te aviso quando aparecer "{watch.phrase}".'
 
-    @registry.register("parar_vigia", "para de vigiar a tela (um texto ou tudo)",
-                       params={"texto": "o que parar de vigiar (vazio = tudo)"})
+    @registry.register(
+        "parar_vigia",
+        "para de vigiar a tela (um texto ou tudo)",
+        params={"texto": "o que parar de vigiar (vazio = tudo)"},
+    )
     def parar_vigia(texto: str = "") -> str:
         gone = lookout.stop(texto)
         if not gone:

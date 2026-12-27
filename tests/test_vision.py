@@ -235,7 +235,10 @@ async def test_error_on_screen_makes_her_comment(tmp_path):
         return "Opa, apareceu um erro aí."
 
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
         min_seconds_between_unprompted_speech=0,
     )
     tts, llm = RecordingTTS(), EchoProvider(responder)
@@ -299,7 +302,10 @@ async def test_question_about_screen_looks_now(tmp_path):
         return "Tô vendo o VS Code." if "VS Code" in msgs[0].content else "Não sei."
 
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
         min_seconds_between_unprompted_speech=0,
     )
     tts, llm = RecordingTTS(), EchoProvider(responder)

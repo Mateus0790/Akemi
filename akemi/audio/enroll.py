@@ -53,7 +53,7 @@ async def enroll(
     embeddings: list[np.ndarray] = []
     for i, phrase in enumerate(phrases, 1):
         for attempt in range(retries + 1):
-            say(f"\n[{i}/{len(phrases)}] Leia em voz alta:\n    \"{phrase}\"")
+            say(f'\n[{i}/{len(phrases)}] Leia em voz alta:\n    "{phrase}"')
             pcm = await next_segment(timeout_s)
             if pcm is None:
                 say("  (não ouvi nada)")

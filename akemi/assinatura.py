@@ -83,8 +83,9 @@ def code_files(root: Path) -> list[Path]:
         files = [p for p in root.glob("*.exe") if p.is_file()]
         files += [p for p in (root / "_internal").rglob("*") if p.is_file()]
     else:
-        files = [p for p in root.rglob("*") if p.is_file() and p.suffix in SOURCE_SUFFIXES
-                 and "__pycache__" not in p.parts]
+        files = [
+            p for p in root.rglob("*") if p.is_file() and p.suffix in SOURCE_SUFFIXES and "__pycache__" not in p.parts
+        ]
     return sorted(files, key=lambda p: p.relative_to(root).as_posix())
 
 
@@ -141,8 +142,9 @@ def generate_keys() -> tuple[str, str]:
 
     private_cls, _, _ = _crypto()
     key = private_cls.generate()
-    private = key.private_bytes(serialization.Encoding.Raw, serialization.PrivateFormat.Raw,
-                                serialization.NoEncryption())
+    private = key.private_bytes(
+        serialization.Encoding.Raw, serialization.PrivateFormat.Raw, serialization.NoEncryption()
+    )
     public = key.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
     return _b64(private), _b64(public)
 
@@ -224,8 +226,10 @@ class Check:
         if self.status == OFICIAL:
             return f"Seu código é a Akemi oficial, assinada (v{self.version})."
         if self.status == MODIFICADA:
-            return ("Seu código foi modificado depois da versão oficial assinada. "
-                    "Se perguntarem se você é a oficial, diga a verdade: é uma versão modificada.")
+            return (
+                "Seu código foi modificado depois da versão oficial assinada. "
+                "Se perguntarem se você é a oficial, diga a verdade: é uma versão modificada."
+            )
         if self.status == OUTRA:
             return "Seu código foi assinado por outra pessoa, não pela chave oficial: você é uma versão derivada."
         if self.status == FONTE:
@@ -233,8 +237,13 @@ class Check:
         return ""
 
     def to_dict(self) -> dict:
-        return {"status": self.status, "versao": self.version, "commit": self.commit,
-                "impressao": self.fingerprint, "diferentes": len(self.changed) + len(self.missing) + len(self.added)}
+        return {
+            "status": self.status,
+            "versao": self.version,
+            "commit": self.commit,
+            "impressao": self.fingerprint,
+            "diferentes": len(self.changed) + len(self.missing) + len(self.added),
+        }
 
 
 def verify(root: Path | None = None, keys: tuple[str, ...] | None = None) -> Check:
@@ -269,8 +278,12 @@ def verify(root: Path | None = None, keys: tuple[str, ...] | None = None) -> Che
             detail = f"assinatura inválida: {exc}"
         return Check(MODIFICADA, version=__version__, detail=detail)
 
-    check = Check(OUTRA if public not in keys else OFICIAL, version=str(manifest.get("versao", "")),
-                  commit=str(manifest.get("commit", "")), fingerprint=str(manifest.get("impressao", "")))
+    check = Check(
+        OUTRA if public not in keys else OFICIAL,
+        version=str(manifest.get("versao", "")),
+        commit=str(manifest.get("commit", "")),
+        fingerprint=str(manifest.get("impressao", "")),
+    )
     current = hash_files(root)
     check.changed = sorted(k for k in signed if k in current and current[k] != signed[k])
     check.missing = sorted(k for k in signed if k not in current)
@@ -308,8 +321,9 @@ def _write_public_key(public: str) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="akemi-assinatura",
-                                     description="Confere se a Akemi é a oficial ou foi modificada")
+    parser = argparse.ArgumentParser(
+        prog="akemi-assinatura", description="Confere se a Akemi é a oficial ou foi modificada"
+    )
     sub = parser.add_subparsers(dest="cmd")
     p_ver = sub.add_parser("verificar", help="confere esta Akemi ou a de outra pasta")
     p_ver.add_argument("pasta", nargs="?", type=Path)

@@ -81,8 +81,7 @@ class FishAudioTTS(CloudStreamTTS):
         player: AudioPlayer | None = None,
         client: Any = None,
     ) -> None:
-        super().__init__(sample_rate=sample_rate, timeout_s=timeout_s, block_ms=block_ms,
-                         player=player, client=client)
+        super().__init__(sample_rate=sample_rate, timeout_s=timeout_s, block_ms=block_ms, player=player, client=client)
         self.api_key = api_key.strip()
         self.voice_id = voice_id.strip()
         self.model = model.strip() or DEFAULT_MODEL

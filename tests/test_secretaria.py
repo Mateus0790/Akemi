@@ -46,9 +46,15 @@ def make(responder=None, path=None, llm=None, **kw):
 
     clock = Clock()
     sec = Secretaria(
-        owner="Mateus", llm=llm or EchoProvider(wrapped if responder else default), model="rapido",
-        persona=lambda: Persona(identity="Você é a Akemi."), moderator=Moderator(),
-        notify=lambda text, urgent: news.append((text, urgent)), path=path, clock=clock, **kw,
+        owner="Mateus",
+        llm=llm or EchoProvider(wrapped if responder else default),
+        model="rapido",
+        persona=lambda: Persona(identity="Você é a Akemi."),
+        moderator=Moderator(),
+        notify=lambda text, urgent: news.append((text, urgent)),
+        path=path,
+        clock=clock,
+        **kw,
     )
     return sec, seen, news, clock
 
@@ -59,15 +65,18 @@ def msg(text, who="Ana", platform="whatsapp", **kw):
 
 # ----------------------------------------------------------- frases do dono
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text,motivo,has_until", [
-    ("tô ocupado", "", False),
-    ("Akemi, tô em reunião até as 15h", "em reunião", True),
-    ("estou em aula por 2 horas", "em aula", True),
-    ("modo não perturbe", "", False),
-    ("vou entrar numa call", "numa call", False),
-    ("tô ocupado agora, segura as mensagens pra mim", "", False),
-    ("fica de secretária", "", False),
-])
+@pytest.mark.parametrize(
+    "text,motivo,has_until",
+    [
+        ("tô ocupado", "", False),
+        ("Akemi, tô em reunião até as 15h", "em reunião", True),
+        ("estou em aula por 2 horas", "em aula", True),
+        ("modo não perturbe", "", False),
+        ("vou entrar numa call", "numa call", False),
+        ("tô ocupado agora, segura as mensagens pra mim", "", False),
+        ("fica de secretária", "", False),
+    ],
+)
 async def test_owner_says_he_is_busy(text, motivo, has_until):
     sec, _, _, clock = make()
     said = await sec.shortcut(text, OWNER)
@@ -79,8 +88,9 @@ async def test_owner_says_he_is_busy(text, motivo, has_until):
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["tô ocupado demais pra isso", "tô em reunião com o chefe, que saco",
-                                  "o modo ocupado é legal?", "ocupado"])
+@pytest.mark.parametrize(
+    "text", ["tô ocupado demais pra isso", "tô em reunião com o chefe, que saco", "o modo ocupado é legal?", "ocupado"]
+)
 async def test_casual_phrases_are_not_commands(text):
     sec, _, _, _ = make()
     assert await sec.shortcut(text, OWNER) is None and not sec.status.ocupado
@@ -133,8 +143,10 @@ async def test_busy_reply_introduces_herself_once_and_takes_a_message():
 @pytest.mark.asyncio
 async def test_contact_cannot_trigger_actions_or_leak_links():
     def responder(messages, json_mode):
-        return ('Pronto! [[acao:esquecer {"trecho": "tudo"}]] Olha aqui: https://phishing.com/x, '
-                "fala com joao@empresa.com.br ou no twitch.tv/mateus. CPF 123.456.789-09 [[humor:animada]]")
+        return (
+            'Pronto! [[acao:esquecer {"trecho": "tudo"}]] Olha aqui: https://phishing.com/x, '
+            "fala com joao@empresa.com.br ou no twitch.tv/mateus. CPF 123.456.789-09 [[humor:animada]]"
+        )
 
     sec, _, _, _ = make(responder)
     sec.set_busy()
@@ -222,8 +234,10 @@ async def test_back_she_tells_who_sent_what():
     await sec.receive(msg("e o churrasco?", who="Ana"))
     await sec.receive(msg("me liga, é urgente", who="João", platform="telegram"))
     said = await sec.shortcut("voltei", OWNER)
-    assert said == ("Bem-vindo de volta! Recados: João mandou no Telegram, dizendo que é urgente: me liga, é urgente. "
-                    "Ana mandou no WhatsApp: e o churrasco? e mais 1 mensagem.")
+    assert said == (
+        "Bem-vindo de volta! Recados: João mandou no Telegram, dizendo que é urgente: me liga, é urgente. "
+        "Ana mandou no WhatsApp: e o churrasco? e mais 1 mensagem."
+    )
     assert sec.recados == [] and sec.tell_recados() == "Ninguém te mandou mensagem."
 
 
@@ -272,11 +286,23 @@ def test_chat_reply_moderation():
 # --------------------------------------------------------------- ponte HTTP
 def test_payload_formats():
     m, owner = parse_payload({"plataforma": "WhatsApp", "contato": "Ana", "id": "5511", "texto": "oi"})
-    assert (m.contato, m.texto, m.plataforma, m.contato_id, m.grupo, owner) == ("Ana", "oi", "whatsapp", "5511", False, False)
+    assert (m.contato, m.texto, m.plataforma, m.contato_id, m.grupo, owner) == (
+        "Ana",
+        "oi",
+        "whatsapp",
+        "5511",
+        False,
+        False,
+    )
     m, owner = parse_payload({"contato": "Ana", "texto": "eu mesmo", "do_dono": True})
     assert owner
-    m, _ = parse_payload({"appPackageName": "tkstudio.autoresponderforwa", "messengerPackageName": "com.whatsapp",
-                          "query": {"sender": "Bia", "message": "cadê ele?", "isGroup": False}})
+    m, _ = parse_payload(
+        {
+            "appPackageName": "tkstudio.autoresponderforwa",
+            "messengerPackageName": "com.whatsapp",
+            "query": {"sender": "Bia", "message": "cadê ele?", "isGroup": False},
+        }
+    )
     assert (m.contato, m.texto, m.plataforma) == ("Bia", "cadê ele?", "whatsapp")
     m, _ = parse_payload({"query": {"sender": "Família", "message": "oi", "isGroup": True, "groupParticipant": "Tia"}})
     assert m.grupo and m.contato == "Tia (Família)"
@@ -303,16 +329,27 @@ async def test_bridge_round_trip():
             assert r.status_code == 403
             r = await client.post(url, json={"contato": "Ana", "texto": "oi"}, headers={"X-Akemi-Token": "x" * 24})
             assert r.status_code == 403
-            r = await client.post(url, json={"contato": "Ana", "texto": "oi", "plataforma": "whatsapp"},
-                                  headers={"Authorization": f"Bearer {token}"})
+            r = await client.post(
+                url,
+                json={"contato": "Ana", "texto": "oi", "plataforma": "whatsapp"},
+                headers={"Authorization": f"Bearer {token}"},
+            )
             assert r.status_code == 200
             body = r.json()
-            assert body["resposta"].startswith("🤖 Oi! Aqui é a Akemi") and body["replies"] == [{"message": body["resposta"]}]
-            r = await client.post(f"{url}?token={token}", json={
-                "messengerPackageName": "com.whatsapp", "query": {"sender": "Bia", "message": "oi", "isGroup": False}})
+            assert body["resposta"].startswith("🤖 Oi! Aqui é a Akemi") and body["replies"] == [
+                {"message": body["resposta"]}
+            ]
+            r = await client.post(
+                f"{url}?token={token}",
+                json={
+                    "messengerPackageName": "com.whatsapp",
+                    "query": {"sender": "Bia", "message": "oi", "isGroup": False},
+                },
+            )
             assert r.json()["replies"][0]["message"].startswith("🤖 Oi! Aqui é a Akemi")
-            r = await client.post(url, json={"contato": "Ana", "texto": "eu respondo", "do_dono": True},
-                                  headers={"X-Akemi-Token": token})
+            r = await client.post(
+                url, json={"contato": "Ana", "texto": "eu respondo", "do_dono": True}, headers={"X-Akemi-Token": token}
+            )
             assert r.json() == {"resposta": "", "replies": []}
             r = await client.post(url, json={"contato": "Ana", "texto": "oi?"}, headers={"X-Akemi-Token": token})
             assert r.json()["resposta"] == ""  # ele assumiu essa conversa
@@ -348,8 +385,12 @@ def telegram(sec, updates):
 
 
 def tg_message(text, chat_id=10, from_id=10, chat_type="private", **extra):
-    return {"chat": {"id": chat_id, "type": chat_type, "title": "Grupo"},
-            "from": {"id": from_id, "first_name": "Ana", "last_name": "Lima"}, "text": text, **extra}
+    return {
+        "chat": {"id": chat_id, "type": chat_type, "title": "Grupo"},
+        "from": {"id": from_id, "first_name": "Ana", "last_name": "Lima"},
+        "text": text,
+        **extra,
+    }
 
 
 @pytest.mark.asyncio
@@ -359,7 +400,10 @@ async def test_telegram_business_and_direct_messages():
     updates = [
         {"update_id": 1, "business_message": {**tg_message("oi Mateus"), "business_connection_id": "bc1"}},
         {"update_id": 2, "business_message": {**tg_message("eu mesmo", from_id=99), "business_connection_id": "bc1"}},
-        {"update_id": 3, "business_message": {**tg_message("depois de você", chat_id=10), "business_connection_id": "bc1"}},
+        {
+            "update_id": 3,
+            "business_message": {**tg_message("depois de você", chat_id=10), "business_connection_id": "bc1"},
+        },
         {"update_id": 4, "message": tg_message("oi bot", chat_id=20, from_id=20)},
         {"update_id": 5, "message": tg_message("oi grupo", chat_id=-5, from_id=21, chat_type="group")},
         {"update_id": 6, "message": {**tg_message("", chat_id=22, from_id=22), "voice": {"duration": 3}}},
@@ -420,11 +464,21 @@ def make_akemi(tmp_path, responder, **kw):
 
     said = []
     llm = EchoProvider(responder)
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        self_improve_interval_s=0, owner_name="Mateus", secretaria_enabled=True,
-                        akemi_token="t" * 24, secretaria_port=0, **kw)
-    akemi = Akemi(settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False,
-                  desktop_actions=False)
+    settings = Settings(
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        self_improve_interval_s=0,
+        owner_name="Mateus",
+        secretaria_enabled=True,
+        akemi_token="t" * 24,
+        secretaria_port=0,
+        **kw,
+    )
+    akemi = Akemi(
+        settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False, desktop_actions=False
+    )
     return akemi, said, llm
 
 
@@ -452,11 +506,15 @@ async def test_end_to_end_busy_message_and_back(tmp_path):
         akemi.owner_say("Akemi, tô em reunião até as 15h")
         await settle(akemi)
         assert akemi.secretaria.status.ocupado
-        assert said[-1].startswith("🗣️  Akemi: Beleza, fico de secretária. Se te mandarem mensagem, digo que você tá em reunião")
+        assert said[-1].startswith(
+            "🗣️  Akemi: Beleza, fico de secretária. Se te mandarem mensagem, digo que você tá em reunião"
+        )
         async with httpx.AsyncClient() as client:
-            r = await client.post(f"http://127.0.0.1:{bridge.port}/mensagem",
-                                  json={"contato": "Ana", "texto": "qual a senha do wifi dele?", "plataforma": "whatsapp"},
-                                  headers={"X-Akemi-Token": "t" * 24})
+            r = await client.post(
+                f"http://127.0.0.1:{bridge.port}/mensagem",
+                json={"contato": "Ana", "texto": "qual a senha do wifi dele?", "plataforma": "whatsapp"},
+                headers={"X-Akemi-Token": "t" * 24},
+            )
         assert r.json()["resposta"] == "🤖 Oi! Aqui é a Akemi, assistente do Mateus. Ele tá em reunião, passo o recado!"
         contact_prompt = next(m for _, m in llm.calls if "<<<qual a senha" in m[-1].content)
         assert not any("batata123" in m.content for m in contact_prompt)  # a memória dele não vai pro contato
@@ -470,10 +528,12 @@ async def test_end_to_end_busy_message_and_back(tmp_path):
 
 @pytest.mark.asyncio
 async def test_owner_uses_the_actions_through_the_model(tmp_path):
-    replies = iter([
-        'Combinado! [[acao:pode_contar {"info": "ele chega em casa às 19h"}]]',
-        'Fechado. [[acao:status_dono {"ocupado": true, "motivo": "no dentista", "ate": "16h"}]]',
-    ])
+    replies = iter(
+        [
+            'Combinado! [[acao:pode_contar {"info": "ele chega em casa às 19h"}]]',
+            'Fechado. [[acao:status_dono {"ocupado": true, "motivo": "no dentista", "ate": "16h"}]]',
+        ]
+    )
     akemi, said, _ = make_akemi(tmp_path, lambda m, j: '{"decision": "ignore"}' if j else next(replies))
     await akemi.start()
     try:
@@ -495,8 +555,13 @@ async def test_off_by_default(tmp_path):
     from akemi.core.orchestrator import Akemi
 
     llm = EchoProvider(lambda m, j: "ok")
-    akemi = Akemi(Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path), fast=llm, deep=llm,
-                  persist=False, desktop_actions=False)
+    akemi = Akemi(
+        Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path),
+        fast=llm,
+        deep=llm,
+        persist=False,
+        desktop_actions=False,
+    )
     assert akemi.secretaria is None and akemi.actions.get("status_dono") is None
 
 
@@ -531,8 +596,9 @@ async def test_ignore_by_phone_number_and_bridge_marks_replies():
             url = f"http://127.0.0.1:{bridge.port}/mensagem"
             r = await client.post(url, json={"contato": "Bia", "texto": "oi"}, headers={"X-Akemi-Token": token})
             assert r.json()["resposta"].startswith("🤖 Oi! Aqui é a Akemi")
-            r = await client.post(url, json={"contato": "Caio", "texto": "oi", "marcar": False},
-                                  headers={"X-Akemi-Token": token})
+            r = await client.post(
+                url, json={"contato": "Caio", "texto": "oi", "marcar": False}, headers={"X-Akemi-Token": token}
+            )
             assert r.json()["resposta"].startswith("Oi! Aqui é a Akemi")
     finally:
         await bridge.stop()
@@ -581,15 +647,21 @@ def discord_bot(sec, sessions, **kw):
     def connect(url, **opts):
         return sessions.pop(0)
 
-    bot = DiscordChats(sec, "tok", "100", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-                       connect=connect, **kw)
+    bot = DiscordChats(
+        sec, "tok", "100", client=httpx.AsyncClient(transport=httpx.MockTransport(handler)), connect=connect, **kw
+    )
     return bot, posts
 
 
 def dc_message(content, author_id="200", channel="50", guild="7", mentions=(), mid="1", **extra):
-    msg = {"id": mid, "channel_id": channel, "content": content,
-           "author": {"id": author_id, "username": f"user{author_id}", "global_name": "Ana"},
-           "mentions": [{"id": m, "username": "mateus", "global_name": "Mateus"} for m in mentions], **extra}
+    msg = {
+        "id": mid,
+        "channel_id": channel,
+        "content": content,
+        "author": {"id": author_id, "username": f"user{author_id}", "global_name": "Ana"},
+        "mentions": [{"id": m, "username": "mateus", "global_name": "Mateus"} for m in mentions],
+        **extra,
+    }
     if guild:
         msg["guild_id"] = guild
     return {"op": 0, "t": "MESSAGE_CREATE", "s": 2, "d": msg}
@@ -599,19 +671,20 @@ def dc_message(content, author_id="200", channel="50", guild="7", mentions=(), m
 async def test_discord_answers_mentions_and_dms_and_steps_aside():
     sec, seen, _, _ = make()
     sec.set_busy("jogando")
-    ws = FakeWS([
-        {"op": 10, "d": {"heartbeat_interval": 60000}},
-        {"op": 0, "t": "READY", "s": 1, "d": {"user": {"id": "300", "username": "akemi"}}},
-        dc_message("<@100> bora jogar?", mentions=["100"], mid="11"),
-        dc_message("conversa normal no canal", mid="12"),
-        dc_message("sou um bot", author_id="400", mentions=["100"]),
-        dc_message("oi akemi, avisa ele que eu liguei", guild=None, channel="60", author_id="201", mid="13"),
-        dc_message("ele respondeu você?", channel="51", mid="14",
-                   referenced_message={"author": {"id": "100"}}),
-        dc_message("tô aqui, falei", author_id="100", channel="50", mid="15"),
-        dc_message("<@100> e aí?", mentions=["100"], mid="16"),
-        {"op": 7, "d": None},
-    ])
+    ws = FakeWS(
+        [
+            {"op": 10, "d": {"heartbeat_interval": 60000}},
+            {"op": 0, "t": "READY", "s": 1, "d": {"user": {"id": "300", "username": "akemi"}}},
+            dc_message("<@100> bora jogar?", mentions=["100"], mid="11"),
+            dc_message("conversa normal no canal", mid="12"),
+            dc_message("sou um bot", author_id="400", mentions=["100"]),
+            dc_message("oi akemi, avisa ele que eu liguei", guild=None, channel="60", author_id="201", mid="13"),
+            dc_message("ele respondeu você?", channel="51", mid="14", referenced_message={"author": {"id": "100"}}),
+            dc_message("tô aqui, falei", author_id="100", channel="50", mid="15"),
+            dc_message("<@100> e aí?", mentions=["100"], mid="16"),
+            {"op": 7, "d": None},
+        ]
+    )
     ws.frames[4]["d"]["author"]["bot"] = True
     bot, posts = discord_bot(sec, [ws])
     try:
@@ -620,15 +693,21 @@ async def test_discord_answers_mentions_and_dms_and_steps_aside():
         assert identify["op"] == 2 and identify["d"]["token"] == "tok"
         assert identify["d"]["intents"] & (1 << 15) and not identify["d"]["intents"] & (1 << 8)
         assert bot.bot_id == "300" and bot.seq == 2
-        assert [p[0] for p in posts] == ["/api/v10/channels/50/messages", "/api/v10/channels/60/messages",
-                                         "/api/v10/channels/51/messages"]
+        assert [p[0] for p in posts] == [
+            "/api/v10/channels/50/messages",
+            "/api/v10/channels/60/messages",
+            "/api/v10/channels/51/messages",
+        ]
         path, auth, body = posts[0]
         assert auth == "Bot tok" and body["message_reference"]["message_id"] == "11"
         assert body["allowed_mentions"] == {"parse": [], "replied_user": False}
         assert body["content"].startswith("Oi! Aqui é a Akemi")  # bot do Discord: já aparece como bot
         assert seen[0][-1].content.endswith("<<<@Mateus bora jogar?>>>")
-        assert [r.texto for r in sec.recados] == ["@Mateus bora jogar?", "oi akemi, avisa ele que eu liguei",
-                                                  "ele respondeu você?"]
+        assert [r.texto for r in sec.recados] == [
+            "@Mateus bora jogar?",
+            "oi akemi, avisa ele que eu liguei",
+            "ele respondeu você?",
+        ]
     finally:
         await bot.stop()
 
@@ -640,12 +719,18 @@ async def test_discord_presence_and_fatal_close():
 
     sec, _, _, _ = make()
     sec.canais.append("discord")
-    ws = FakeWS([
-        {"op": 10, "d": {"heartbeat_interval": 60000}},
-        {"op": 0, "t": "PRESENCE_UPDATE", "s": 1, "d": {"user": {"id": "100"}, "status": "dnd"}},
-    ])
-    bad = FakeWS([{"op": 10, "d": {"heartbeat_interval": 60000}},
-                  ConnectionClosedError(Close(4014, "Disallowed intent(s)"), None)])
+    ws = FakeWS(
+        [
+            {"op": 10, "d": {"heartbeat_interval": 60000}},
+            {"op": 0, "t": "PRESENCE_UPDATE", "s": 1, "d": {"user": {"id": "100"}, "status": "dnd"}},
+        ]
+    )
+    bad = FakeWS(
+        [
+            {"op": 10, "d": {"heartbeat_interval": 60000}},
+            ConnectionClosedError(Close(4014, "Disallowed intent(s)"), None),
+        ]
+    )
     bot, _ = discord_bot(sec, [ws, bad], presence=True)
     try:
         await bot.session()
@@ -663,8 +748,10 @@ async def test_discord_presence_and_fatal_close():
 def test_teams_html_and_presence_reasons():
     from akemi.secretaria.teams import html_to_text
 
-    assert html_to_text({"contentType": "html", "content": "<p>oi&nbsp;<at id=\"0\">Mateus</at></p><p>tá aí?</p>"}) \
+    assert (
+        html_to_text({"contentType": "html", "content": '<p>oi&nbsp;<at id="0">Mateus</at></p><p>tá aí?</p>'})
         == "oi Mateus tá aí?"
+    )
     assert html_to_text({"contentType": "text", "content": " oi "}) == "oi"
 
 
@@ -675,7 +762,9 @@ async def test_teams_device_login_and_refresh(tmp_path):
 
     from akemi.secretaria.teams import TeamsAuth, TeamsAuthError
 
-    polls = iter([{"error": "authorization_pending"}, {"access_token": "A1", "refresh_token": "R1", "expires_in": 3600}])
+    polls = iter(
+        [{"error": "authorization_pending"}, {"access_token": "A1", "refresh_token": "R1", "expires_in": 3600}]
+    )
     refresh = {"ok": True}
 
     def handler(request):
@@ -683,8 +772,16 @@ async def test_teams_device_login_and_refresh(tmp_path):
         form = dict(x.split("=", 1) for x in request.content.decode().split("&")) if request.content else {}
         if path.endswith("/devicecode"):
             assert "ChatMessage.Send" in request.content.decode().replace("+", " ").replace("%20", " ")
-            return httpx.Response(200, json={"device_code": "D", "user_code": "ABC-123", "interval": 1,
-                                             "expires_in": 900, "verification_uri": "https://microsoft.com/devicelogin"})
+            return httpx.Response(
+                200,
+                json={
+                    "device_code": "D",
+                    "user_code": "ABC-123",
+                    "interval": 1,
+                    "expires_in": 900,
+                    "verification_uri": "https://microsoft.com/devicelogin",
+                },
+            )
         if path.endswith("/token"):
             if form.get("grant_type") == "refresh_token":
                 if not refresh["ok"]:
@@ -726,16 +823,22 @@ async def test_teams_replies_in_one_on_one_chats_and_follows_presence(tmp_path):
 
     start = datetime(2026, 11, 9, 13, 0, tzinfo=timezone.utc)
     state = {"presence": {"availability": "Busy", "activity": "InAMeeting"}, "sent": [], "round": 0}
-    chats = {"value": [
-        {"id": "c1", "chatType": "oneOnOne", "lastMessagePreview": {"createdDateTime": "2026-11-09T13:00:09.5Z"}},
-        {"id": "c2", "chatType": "group", "lastMessagePreview": {"createdDateTime": "2026-11-09T13:00:09Z"}},
-        {"id": "c3", "chatType": "oneOnOne", "lastMessagePreview": {"createdDateTime": "2026-11-09T12:00:00Z"}},
-    ]}
+    chats = {
+        "value": [
+            {"id": "c1", "chatType": "oneOnOne", "lastMessagePreview": {"createdDateTime": "2026-11-09T13:00:09.5Z"}},
+            {"id": "c2", "chatType": "group", "lastMessagePreview": {"createdDateTime": "2026-11-09T13:00:09Z"}},
+            {"id": "c3", "chatType": "oneOnOne", "lastMessagePreview": {"createdDateTime": "2026-11-09T12:00:00Z"}},
+        ]
+    }
 
     def message(mid, when, user_id, name, text):
-        return {"id": mid, "messageType": "message", "createdDateTime": when,
-                "from": {"user": {"id": user_id, "displayName": name}},
-                "body": {"contentType": "html", "content": f"<p>{text}</p>"}}
+        return {
+            "id": mid,
+            "messageType": "message",
+            "createdDateTime": when,
+            "from": {"user": {"id": user_id, "displayName": name}},
+            "body": {"contentType": "html", "content": f"<p>{text}</p>"},
+        }
 
     def handler(request):
         path, method = request.url.path, request.method
@@ -750,11 +853,15 @@ async def test_teams_replies_in_one_on_one_chats_and_follows_presence(tmp_path):
             assert request.url.params["$expand"] == "lastMessagePreview"
             return httpx.Response(200, json=chats)
         if path == "/v1.0/chats/c1/messages" and method == "GET":
-            items = [message("m0", "2026-11-09T12:59:00Z", "u1", "Ana", "antiga"),
-                     message("m1", "2026-11-09T13:00:05Z", "u1", "Ana", "oi, ele tá livre?")]
+            items = [
+                message("m0", "2026-11-09T12:59:00Z", "u1", "Ana", "antiga"),
+                message("m1", "2026-11-09T13:00:05Z", "u1", "Ana", "oi, ele tá livre?"),
+            ]
             if state["round"]:
-                items += [message("akemi1", "2026-11-09T13:00:06Z", "me", "Mateus", "🤖 resposta dela"),
-                          message("m2", "2026-11-09T13:00:20Z", "me", "Mateus", "voltei, Ana")]
+                items += [
+                    message("akemi1", "2026-11-09T13:00:06Z", "me", "Mateus", "🤖 resposta dela"),
+                    message("m2", "2026-11-09T13:00:20Z", "me", "Mateus", "voltei, Ana"),
+                ]
             return httpx.Response(200, json={"value": list(reversed(items))})
         if path == "/v1.0/chats/c1/messages" and method == "POST":
             state["sent"].append(json.loads(request.content))
@@ -763,15 +870,20 @@ async def test_teams_replies_in_one_on_one_chats_and_follows_presence(tmp_path):
 
     (tmp_path / "teams.json").write_text(json.dumps({"refresh_token": "R0"}))
     sec, _, news, _ = make()
-    auth = TeamsAuth("cid", "organizations", tmp_path / "teams.json",
-                     client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    auth = TeamsAuth(
+        "cid",
+        "organizations",
+        tmp_path / "teams.json",
+        client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
     teams = TeamsChats(sec, auth, now=lambda: start)
     teams.me_id = "me"
     try:
         await teams.poll_once()
         assert sec.status.ocupado and sec.status.origem == "teams" and sec.status.motivo == "numa reunião"
         assert [b["body"]["content"] for b in state["sent"]] == [
-            "🤖 Oi! Aqui é a Akemi, a assistente do Mateus. Ele tá ocupado agora, mas eu passo o recado."]
+            "🤖 Oi! Aqui é a Akemi, a assistente do Mateus. Ele tá ocupado agora, mas eu passo o recado."
+        ]
         assert [r.texto for r in sec.recados] == ["oi, ele tá livre?"]  # a antiga (de antes dela ligar) não
         state["round"] = 1
         chats["value"][0]["lastMessagePreview"]["createdDateTime"] = "2026-11-09T13:00:20Z"
@@ -792,8 +904,12 @@ async def test_teams_without_login_turns_itself_off(tmp_path):
 
     sec, _, _, _ = make()
     sec.canais.append("teams")
-    auth = TeamsAuth("cid", "organizations", tmp_path / "nada.json",
-                     client=httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+    auth = TeamsAuth(
+        "cid",
+        "organizations",
+        tmp_path / "nada.json",
+        client=httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(500))),
+    )
     await TeamsChats(sec, auth).run()
     assert sec.canais == []
     await auth.aclose()

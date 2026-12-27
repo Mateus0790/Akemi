@@ -117,8 +117,9 @@ class AvatarWindow:
                 skin = load_skin(self.skin_dir, tk.PhotoImage, scale=self.scale)
             except (OSError, FileNotFoundError, tk.TclError) as exc:
                 logger.warning("avatar skin not loaded, using the drawing", error=str(exc))
-        self.painter = Painter(canvas, self.scale, bg=bg, skin=skin, font=font, small_font=small,
-                               measure=lambda text, f: f.measure(text))
+        self.painter = Painter(
+            canvas, self.scale, bg=bg, skin=skin, font=font, small_font=small, measure=lambda text, f: f.measure(text)
+        )
         self.work = perch.work_area() or perch.Rect(0, 0, root.winfo_screenwidth(), root.winfo_screenheight())
         start = perch.perch_spot(None, self.work, self.size)
         self.pos = (start.x, start.y)

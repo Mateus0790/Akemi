@@ -70,7 +70,11 @@ class ChipInfo:
 
     def describe(self) -> str:
         when = time.strftime("%d/%m/%Y %H:%M", time.localtime(self.created_at))
-        sig = "assinado e verificado" if self.verified else ("assinado (sem chave para conferir)" if self.signed else "sem assinatura")
+        sig = (
+            "assinado e verificado"
+            if self.verified
+            else ("assinado (sem chave para conferir)" if self.signed else "sem assinatura")
+        )
         lines = [
             f"Chip de {self.name} (dono: {self.owner})",
             f"Criado em {when} no núcleo {self.origin}",
@@ -228,7 +232,9 @@ def _validate_contents(files: dict[str, Path]) -> None:
             raise ChipError(f"memória inválida: {exc}") from exc
 
 
-def open_chip(path: Path, dest: Path, *, key: str = "", allow_unsigned: bool = False) -> tuple[ChipInfo, dict[str, Path]]:
+def open_chip(
+    path: Path, dest: Path, *, key: str = "", allow_unsigned: bool = False
+) -> tuple[ChipInfo, dict[str, Path]]:
     """Abre, verifica e extrai o chip em ``dest``. Não instala nada."""
     try:
         zf = zipfile.ZipFile(path)
@@ -350,8 +356,11 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.cmd == "exportar":
             info = export_chip(
-                args.arquivo, data_dir=settings.data_dir, persona_file=settings.persona_file,
-                owner=settings.owner_name, key=settings.chip_key,
+                args.arquivo,
+                data_dir=settings.data_dir,
+                persona_file=settings.persona_file,
+                owner=settings.owner_name,
+                key=settings.chip_key,
             )
             print(info.describe())
             print(f"\nChip gravado em {args.arquivo}. Ele tem suas conversas: guarde com cuidado.")

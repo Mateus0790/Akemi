@@ -186,13 +186,18 @@ class FakeCanvas:
         raise AttributeError(name)
 
 
-@pytest.mark.parametrize("look", [
-    Look(),
-    Look(eyes="fechados", mouth="aberta", bubble=["Oi!"], caption="Editando a.py"),
-    Look(eyes="bravos", mouth="bico", blush=True, glitch=0.8, phase=2.0),
-    Look(eyes="sonolentos", sleeping=True), Look(eyes="entediados", mouth="o"),
-    Look(eyes="felizes", mouth="sorriso", tilt=3, bounce=-6), Look(eyes="surpresos", mouth="sorrisinho"),
-])
+@pytest.mark.parametrize(
+    "look",
+    [
+        Look(),
+        Look(eyes="fechados", mouth="aberta", bubble=["Oi!"], caption="Editando a.py"),
+        Look(eyes="bravos", mouth="bico", blush=True, glitch=0.8, phase=2.0),
+        Look(eyes="sonolentos", sleeping=True),
+        Look(eyes="entediados", mouth="o"),
+        Look(eyes="felizes", mouth="sorriso", tilt=3, bounce=-6),
+        Look(eyes="surpresos", mouth="sorrisinho"),
+    ],
+)
 def test_painter_draws_every_face(look):
     c = FakeCanvas()
     Painter(c, 1.0).draw(look)

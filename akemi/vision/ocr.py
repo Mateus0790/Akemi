@@ -88,16 +88,13 @@ class TesseractOCR:
             import pytesseract
             from PIL import Image  # noqa: F401
         except ImportError as exc:
-            raise RuntimeError(
-                'OCR precisa de pytesseract e Pillow: pip install -e ".[vision]"'
-            ) from exc
+            raise RuntimeError('OCR precisa de pytesseract e Pillow: pip install -e ".[vision]"') from exc
         exe = cmd or shutil.which("tesseract")
         if not exe and sys.platform == "win32" and WINDOWS_DEFAULT.exists():
             exe = str(WINDOWS_DEFAULT)
         if not exe:
             raise RuntimeError(
-                "Tesseract não encontrado. Instale-o (com o idioma português) "
-                "ou defina TESSERACT_CMD no .env."
+                "Tesseract não encontrado. Instale-o (com o idioma português) " "ou defina TESSERACT_CMD no .env."
             )
         pytesseract.pytesseract.tesseract_cmd = exe
         self._tess = pytesseract

@@ -112,7 +112,7 @@ def parse_plan(text: str) -> Plan:
     changes: list[Change] = []
     for i, m in enumerate(blocks):
         end = blocks[i + 1].start() if i + 1 < len(blocks) else len(text)
-        body = text[m.end():end]
+        body = text[m.end() : end]
         kind, path = m.group(1), check_path(m.group(2))
         if kind == "EDITAR":
             edits = [(a, b) for a, b in EDIT_RE.findall(body)]
@@ -158,9 +158,7 @@ def apply_plan(plan: Plan, root: Path) -> list[str]:
         for find, repl in ch.edits:
             count = text.count(find)
             if count != 1:
-                raise PatchError(
-                    f"{ch.path}: o trecho a trocar aparece {count} vez(es), precisa ser exatamente 1"
-                )
+                raise PatchError(f"{ch.path}: o trecho a trocar aparece {count} vez(es), precisa ser exatamente 1")
             text = text.replace(find, repl, 1)
         staged[target] = text
     for target, text in staged.items():

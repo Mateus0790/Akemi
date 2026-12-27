@@ -137,7 +137,9 @@ def _leave_one_out(vecs: np.ndarray) -> list[float]:
     return [float(vecs[i] @ _unit(np.delete(vecs, i, axis=0).mean(axis=0))) for i in range(len(vecs))]
 
 
-def build_print(embeddings: list[np.ndarray], model: str = "", *, margin: float = 0.03, band: float = 0.15) -> VoicePrint:
+def build_print(
+    embeddings: list[np.ndarray], model: str = "", *, margin: float = 0.03, band: float = 0.15
+) -> VoicePrint:
     """Monta a impressão do dono e calibra os limites com as próprias amostras.
 
     Para cada amostra, mede o quanto ela parece com a média das outras: é o

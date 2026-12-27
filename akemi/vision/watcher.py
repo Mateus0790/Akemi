@@ -34,8 +34,19 @@ Describe = Callable[[np.ndarray], Awaitable[str]]
 
 # Janelas que ela nunca lê (comparação sem acento/maiúsculas, por trecho do título).
 DEFAULT_IGNORED_WINDOWS = [
-    "senha", "password", "bitwarden", "1password", "keepass", "lastpass",
-    "banco", "bank", "nubank", "internet banking", "privad", "inprivate", "incognito",
+    "senha",
+    "password",
+    "bitwarden",
+    "1password",
+    "keepass",
+    "lastpass",
+    "banco",
+    "bank",
+    "nubank",
+    "internet banking",
+    "privad",
+    "inprivate",
+    "incognito",
 ]
 
 

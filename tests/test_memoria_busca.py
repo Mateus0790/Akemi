@@ -12,10 +12,20 @@ from akemi.storage.memory import Memory
 
 # Embedder de mentira: cada "conceito" é uma dimensão; sinônimos caem na mesma.
 CONCEPTS = {
-    "cachorro": 0, "cão": 0, "thor": 0, "veterinário": 0, "pet": 0,
-    "servidor": 1, "zimaos": 1, "docker": 1,
-    "prova": 2, "faculdade": 2, "cálculo": 2,
-    "comida": 3, "pizza": 3, "lasanha": 3,
+    "cachorro": 0,
+    "cão": 0,
+    "thor": 0,
+    "veterinário": 0,
+    "pet": 0,
+    "servidor": 1,
+    "zimaos": 1,
+    "docker": 1,
+    "prova": 2,
+    "faculdade": 2,
+    "cálculo": 2,
+    "comida": 3,
+    "pizza": 3,
+    "lasanha": 3,
 }
 
 
@@ -152,9 +162,15 @@ async def test_openai_compatible_embedder_sends_input_type_for_nim():
         import json
 
         seen.update(json.loads(request.content))
-        return httpx.Response(200, json={"data": [
-            {"index": 1, "embedding": [0.0, 2.0]}, {"index": 0, "embedding": [3.0, 4.0]},
-        ]})
+        return httpx.Response(
+            200,
+            json={
+                "data": [
+                    {"index": 1, "embedding": [0.0, 2.0]},
+                    {"index": 0, "embedding": [3.0, 4.0]},
+                ]
+            },
+        )
 
     client = httpx.AsyncClient(base_url="http://x", transport=httpx.MockTransport(handler))
     emb = OpenAICompatibleEmbedder("http://x", "nv", name="nim", input_type=True, client=client)

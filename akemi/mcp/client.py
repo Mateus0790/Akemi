@@ -43,14 +43,25 @@ MAX_LINE = 16 * 1024 * 1024  # listas de ferramentas podem ser grandes
 # processo filho: servidor MCP é código de fora e só recebe o que o dono
 # declarou no "env" daquele servidor no mcp.json.
 _BASE_ENV_VARS = (
-    "PATH", "PATHEXT", "SystemRoot", "WINDIR", "ComSpec",
-    "TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
-    "LANG", "LC_ALL", "TZ",
+    "PATH",
+    "PATHEXT",
+    "SystemRoot",
+    "WINDIR",
+    "ComSpec",
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "HOME",
+    "USERPROFILE",
+    "APPDATA",
+    "LOCALAPPDATA",
+    "LANG",
+    "LC_ALL",
+    "TZ",
 )
 
 
-def child_env(declared: dict[str, str] | None = None,
-              environ: dict[str, str] | None = None) -> dict[str, str]:
+def child_env(declared: dict[str, str] | None = None, environ: dict[str, str] | None = None) -> dict[str, str]:
     """Ambiente mínimo do servidor stdio: base do sistema + o declarado.
 
     ``declared`` é o ``env`` daquele servidor no mcp.json (já expandido):
@@ -151,7 +162,8 @@ class Connection(abc.ABC):
         if msg.get("method") == "ping":
             return {"jsonrpc": "2.0", "id": msg["id"], "result": {}}
         return {
-            "jsonrpc": "2.0", "id": msg["id"],
+            "jsonrpc": "2.0",
+            "id": msg["id"],
             "error": {"code": -32601, "message": f"a Akemi não suporta {msg.get('method')}"},
         }
 
@@ -174,8 +186,9 @@ def _raise_rpc_error(msg: dict[str, Any]) -> None:
 class StdioConnection(Connection):
     """Abre o programa do servidor e conversa pelo stdin/stdout dele."""
 
-    def __init__(self, command: str, args: list[str] | None = None, *, env: dict[str, str] | None = None,
-                 cwd: str | None = None) -> None:
+    def __init__(
+        self, command: str, args: list[str] | None = None, *, env: dict[str, str] | None = None, cwd: str | None = None
+    ) -> None:
         super().__init__()
         self.command = command
         self.args = list(args or [])
@@ -207,9 +220,15 @@ class StdioConnection(Connection):
             kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         try:
             self._proc = await asyncio.create_subprocess_exec(
-                self._resolve(), *self.args,
-                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                env=env, cwd=self.cwd, limit=MAX_LINE, **kwargs,
+                self._resolve(),
+                *self.args,
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+                env=env,
+                cwd=self.cwd,
+                limit=MAX_LINE,
+                **kwargs,
             )
         except OSError as exc:
             raise MCPError(f"não consegui abrir {self.command!r}: {exc}") from exc
@@ -218,8 +237,12 @@ class StdioConnection(Connection):
 
     @property
     def alive(self) -> bool:
-        return self._proc is not None and self._proc.returncode is None and self._reader is not None \
+        return (
+            self._proc is not None
+            and self._proc.returncode is None
+            and self._reader is not None
             and not self._reader.done()
+        )
 
     async def _send(self, msg: dict[str, Any]) -> None:
         if self._proc is None or self._proc.stdin is None or self._proc.returncode is not None:
@@ -343,8 +366,14 @@ def iter_sse(lines) -> Any:
 class HttpConnection(Connection):
     """Streamable HTTP: um POST por mensagem; resposta em JSON ou SSE."""
 
-    def __init__(self, url: str, *, headers: dict[str, str] | None = None, client: httpx.AsyncClient | None = None,
-                 timeout_s: float = 60.0) -> None:
+    def __init__(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str] | None = None,
+        client: httpx.AsyncClient | None = None,
+        timeout_s: float = 60.0,
+    ) -> None:
         super().__init__()
         self.url = url
         self.headers = headers or {}
@@ -376,8 +405,9 @@ class HttpConnection(Connection):
         assert self._client is not None
         rid = msg.get("id")
         try:
-            async with self._client.stream("POST", self.url, json=msg, headers=self._headers(),
-                                           timeout=timeout) as resp:
+            async with self._client.stream(
+                "POST", self.url, json=msg, headers=self._headers(), timeout=timeout
+            ) as resp:
                 if sid := resp.headers.get("mcp-session-id"):
                     self.session_id = sid
                 if resp.status_code == 404 and self.session_id:
@@ -491,11 +521,18 @@ class MCPSession:
 
     async def initialize(self, *, timeout: float | None = None) -> None:
         await self.connection.start()
-        result = await self.connection.request("initialize", {
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": CLIENT_INFO,
-        }, timeout=timeout or self.timeout_s) or {}
+        result = (
+            await self.connection.request(
+                "initialize",
+                {
+                    "protocolVersion": PROTOCOL_VERSION,
+                    "capabilities": {},
+                    "clientInfo": CLIENT_INFO,
+                },
+                timeout=timeout or self.timeout_s,
+            )
+            or {}
+        )
         self.server_info = result.get("serverInfo") or {}
         self.instructions = str(result.get("instructions") or "")
         if isinstance(self.connection, HttpConnection):
@@ -508,9 +545,14 @@ class MCPSession:
         tools: list[Tool] = []
         cursor: str | None = None
         for _ in range(50):  # paginação, com limite para servidor bugado
-            result = await self.connection.request(
-                "tools/list", {"cursor": cursor} if cursor else {}, timeout=self.timeout_s,
-            ) or {}
+            result = (
+                await self.connection.request(
+                    "tools/list",
+                    {"cursor": cursor} if cursor else {},
+                    timeout=self.timeout_s,
+                )
+                or {}
+            )
             tools += [Tool.from_wire(t) for t in result.get("tools") or [] if isinstance(t, dict) and t.get("name")]
             cursor = result.get("nextCursor")
             if not cursor:
@@ -520,7 +562,9 @@ class MCPSession:
 
     async def call_tool(self, name: str, arguments: dict[str, Any], *, timeout: float | None = None) -> dict:
         result = await self.connection.request(
-            "tools/call", {"name": name, "arguments": arguments}, timeout=timeout or self.timeout_s,
+            "tools/call",
+            {"name": name, "arguments": arguments},
+            timeout=timeout or self.timeout_s,
         )
         return result if isinstance(result, dict) else {}
 

@@ -31,7 +31,9 @@ from .system import SYSTEM_ACTIONS, System, default_system, register_system_acti
 logger = structlog.get_logger()
 
 # Atalhos do Menu Iniciar que nunca são o que a pessoa quis abrir.
-JUNK_APPS = re.compile(r"uninstall|desinstal|support|suporte|readme|leia-me|help|ajuda|manual|documenta|website|release notes", re.I)
+JUNK_APPS = re.compile(
+    r"uninstall|desinstal|support|suporte|readme|leia-me|help|ajuda|manual|documenta|website|release notes", re.I
+)
 
 
 def _norm(text: str) -> str:
@@ -85,9 +87,15 @@ def load_start_apps() -> list[StartApp]:
     if sys.platform != "win32":
         return []
     out = subprocess.run(  # noqa: S603
-        ["powershell", "-NoProfile", "-Command",
-         "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"],
-        capture_output=True, timeout=30, check=False,
+        [
+            "powershell",
+            "-NoProfile",
+            "-Command",
+            "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress",
+        ],
+        capture_output=True,
+        timeout=30,
+        check=False,
     )
     data = json.loads(out.stdout.decode("utf-8", "replace") or "[]")
     if isinstance(data, dict):
@@ -164,8 +172,13 @@ class StartMenu:
 
 # --------------------------------------------------------- teclas de mídia
 VK = {
-    "proxima": 0xB0, "anterior": 0xB1, "parar": 0xB2, "tocar_pausar": 0xB3,
-    "mutar": 0xAD, "volume_menos": 0xAE, "volume_mais": 0xAF,
+    "proxima": 0xB0,
+    "anterior": 0xB1,
+    "parar": 0xB2,
+    "tocar_pausar": 0xB3,
+    "mutar": 0xAD,
+    "volume_menos": 0xAE,
+    "volume_mais": 0xAF,
 }
 
 
@@ -244,8 +257,10 @@ def find_windows(query: str, windows: list[Window]) -> list[Window]:
     if exact:
         return exact
     return [
-        w for w in windows
-        if q in _norm(w.title) or q.replace(" ", "") in _norm(w.process)
+        w
+        for w in windows
+        if q in _norm(w.title)
+        or q.replace(" ", "") in _norm(w.process)
         or difflib.SequenceMatcher(None, q, _norm(w.process)).ratio() >= 0.8
     ]
 
@@ -275,9 +290,12 @@ def register_desktop_actions(
 
     register_system_actions(registry, pc, find_window)
 
-    @registry.register("abrir_programa", "abre qualquer programa ou jogo do Menu Iniciar pelo nome",
-                       example=('abre o Spotify', '[[acao:abrir_programa {"nome": "Spotify"}]]'),
-                       params={"nome": "nome do programa, ex. Discord, Spotify, VS Code"})
+    @registry.register(
+        "abrir_programa",
+        "abre qualquer programa ou jogo do Menu Iniciar pelo nome",
+        example=("abre o Spotify", '[[acao:abrir_programa {"nome": "Spotify"}]]'),
+        params={"nome": "nome do programa, ex. Discord, Spotify, VS Code"},
+    )
     async def abrir_programa(nome: str) -> str:
         site = site_url(nome)
         if site and "web" in _norm(nome).split():  # "WhatsApp Web" é o site, mesmo com o app instalado
@@ -293,9 +311,12 @@ def register_desktop_actions(
             return f"Abrindo {nome}."
         return f"Abrindo {app.name}."
 
-    @registry.register("abrir_site", "abre um site no navegador",
-                       example=('abre o WhatsApp Web', '[[acao:abrir_site {"url": "web.whatsapp.com"}]]'),
-                       params={"url": "endereço do site, ex. web.whatsapp.com"})
+    @registry.register(
+        "abrir_site",
+        "abre um site no navegador",
+        example=("abre o WhatsApp Web", '[[acao:abrir_site {"url": "web.whatsapp.com"}]]'),
+        params={"url": "endereço do site, ex. web.whatsapp.com"},
+    )
     def abrir_site(url: str) -> str:
         url = site_url(url) or url.strip()
         if " " in url:
@@ -307,9 +328,14 @@ def register_desktop_actions(
         open_url(url)
         return "Abrindo."
 
-    @registry.register("fechar_programa", "fecha um programa aberto (como clicar no X)", tier=Tier.CONFIRM,
-                       example=('fecha o Discord', '[[acao:fechar_programa {"nome": "Discord"}]]'),
-                       params={"nome": "nome do programa"}, confirm="Fecho {nome}?")
+    @registry.register(
+        "fechar_programa",
+        "fecha um programa aberto (como clicar no X)",
+        tier=Tier.CONFIRM,
+        example=("fecha o Discord", '[[acao:fechar_programa {"nome": "Discord"}]]'),
+        params={"nome": "nome do programa"},
+        confirm="Fecho {nome}?",
+    )
     def fechar_programa(nome: str) -> str:
         found = find_windows(nome, windows())
         if not found:
@@ -318,9 +344,12 @@ def register_desktop_actions(
             close(w)
         return f"Fechei {nome}."
 
-    @registry.register("pesquisar", "pesquisa no Google ou no YouTube e abre no navegador",
-                       example=('pesquisa lo-fi no YouTube', '[[acao:pesquisar {"termo": "lo-fi", "onde": "youtube"}]]'),
-                       params={"termo": "o que pesquisar", "onde": "google ou youtube (padrão google)"})
+    @registry.register(
+        "pesquisar",
+        "pesquisa no Google ou no YouTube e abre no navegador",
+        example=("pesquisa lo-fi no YouTube", '[[acao:pesquisar {"termo": "lo-fi", "onde": "youtube"}]]'),
+        params={"termo": "o que pesquisar", "onde": "google ou youtube (padrão google)"},
+    )
     def pesquisar(termo: str, onde: str = "google") -> str:
         termo = termo.strip()
         if not termo:
@@ -331,9 +360,12 @@ def register_desktop_actions(
             open_url("https://www.google.com/search?q=" + quote_plus(termo))
         return "Pesquisando."
 
-    @registry.register("midia", "controla a música/vídeo tocando",
-                       example=('pula essa música', '[[acao:midia {"comando": "proxima"}]]'),
-                       params={"comando": "tocar, pausar, proxima ou anterior"})
+    @registry.register(
+        "midia",
+        "controla a música/vídeo tocando",
+        example=("pula essa música", '[[acao:midia {"comando": "proxima"}]]'),
+        params={"comando": "tocar, pausar, proxima ou anterior"},
+    )
     def midia(comando: str) -> str:
         c = normalize(comando)
         if c.startswith(("prox", "pul", "next", "avan")):
@@ -346,11 +378,16 @@ def register_desktop_actions(
             raise ValueError(f"comando de mídia desconhecido: {comando}")
         return "ok"
 
-    @registry.register("volume", "muda o volume do PC (para saber o volume, use info_pc)",
-                       example=('põe o volume em 30', '[[acao:volume {"nivel": 30}]]'),
-                       params={"comando": "subir, baixar, mutar ou desmutar",
-                               "quanto": "quanto subir ou baixar em %, padrão 10",
-                               "nivel": "volume exato em % (0 a 100), quando ele diz o número final"})
+    @registry.register(
+        "volume",
+        "muda o volume do PC (para saber o volume, use info_pc)",
+        example=("põe o volume em 30", '[[acao:volume {"nivel": 30}]]'),
+        params={
+            "comando": "subir, baixar, mutar ou desmutar",
+            "quanto": "quanto subir ou baixar em %, padrão 10",
+            "nivel": "volume exato em % (0 a 100), quando ele diz o número final",
+        },
+    )
     async def volume(comando: str = "", quanto: int | str = 10, nivel: int | str | None = None) -> str:
         c = normalize(comando)
         if nivel is None and c.startswith(("defin", "coloc", "poe", "bot", "deix", "ajust", "fix")):

@@ -51,13 +51,25 @@ LOCAL_HOSTS = ("127.0.0.1", "::1", "localhost")
 
 # Pacote do app (AutoResponder manda isso) -> plataforma.
 PACKAGES = {
-    "com.whatsapp": "whatsapp", "com.whatsapp.w4b": "whatsapp", "org.telegram.messenger": "telegram",
-    "org.thunderdog.challegram": "telegram", "com.instagram.android": "instagram",
-    "com.facebook.orca": "messenger", "com.discord": "discord", "com.google.android.apps.messaging": "sms",
+    "com.whatsapp": "whatsapp",
+    "com.whatsapp.w4b": "whatsapp",
+    "org.telegram.messenger": "telegram",
+    "org.thunderdog.challegram": "telegram",
+    "com.instagram.android": "instagram",
+    "com.facebook.orca": "messenger",
+    "com.discord": "discord",
+    "com.google.android.apps.messaging": "sms",
     "org.thoughtcrime.securesms": "signal",
 }
-REASONS = {200: "OK", 400: "Bad Request", 403: "Forbidden", 404: "Not Found", 405: "Method Not Allowed",
-           413: "Payload Too Large", 500: "Internal Server Error"}
+REASONS = {
+    200: "OK",
+    400: "Bad Request",
+    403: "Forbidden",
+    404: "Not Found",
+    405: "Method Not Allowed",
+    413: "Payload Too Large",
+    500: "Internal Server Error",
+}
 
 
 def _flag(value: Any) -> bool:
@@ -77,17 +89,26 @@ def parse_payload(data: Any) -> tuple[Mensagem, bool] | None:
         if group and query.get("groupParticipant"):
             sender = f"{query['groupParticipant']} ({sender})"
         package = str(data.get("messengerPackageName") or data.get("appPackageName") or "")
-        msg = Mensagem(sender[:80] or "alguém", str(query.get("message") or ""),
-                       PACKAGES.get(package, "chat"), sender[:120], grupo=group)
+        msg = Mensagem(
+            sender[:80] or "alguém",
+            str(query.get("message") or ""),
+            PACKAGES.get(package, "chat"),
+            sender[:120],
+            grupo=group,
+        )
         return msg, False
     text = data.get("texto", data.get("text"))
     who = data.get("contato", data.get("de", data.get("from")))
     if text is None or who is None:
         return None
     platform = str(data.get("plataforma") or data.get("platform") or "chat").strip().lower()[:30] or "chat"
-    msg = Mensagem(str(who).strip()[:80] or "alguém", str(text), platform,
-                   str(data.get("id") or data.get("contato_id") or "").strip()[:120],
-                   grupo=_flag(data.get("grupo", data.get("group", False))))
+    msg = Mensagem(
+        str(who).strip()[:80] or "alguém",
+        str(text),
+        platform,
+        str(data.get("id") or data.get("contato_id") or "").strip()[:120],
+        grupo=_flag(data.get("grupo", data.get("group", False))),
+    )
     return msg, _flag(data.get("do_dono", data.get("fromMe", False)))
 
 
@@ -96,8 +117,14 @@ def reply_body(text: str) -> dict:
 
 
 class PonteChats:
-    def __init__(self, secretaria: Secretaria, token: str, host: str = "127.0.0.1", port: int = 8767,
-                 reply_timeout_s: float = REPLY_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        secretaria: Secretaria,
+        token: str,
+        host: str = "127.0.0.1",
+        port: int = 8767,
+        reply_timeout_s: float = REPLY_TIMEOUT_S,
+    ) -> None:
         if len(token) < MIN_TOKEN_LEN:
             raise ValueError(f"a ponte dos chats precisa de um token com pelo menos {MIN_TOKEN_LEN} caracteres")
         self.secretaria = secretaria
@@ -128,8 +155,13 @@ class PonteChats:
         try:
             request = await asyncio.wait_for(self._read(reader), READ_TIMEOUT_S)
             status, body = await self._answer(*request)
-        except (asyncio.TimeoutError, asyncio.LimitOverrunError, asyncio.IncompleteReadError,
-                ValueError, ConnectionError):
+        except (
+            asyncio.TimeoutError,
+            asyncio.LimitOverrunError,
+            asyncio.IncompleteReadError,
+            ValueError,
+            ConnectionError,
+        ):
             status, body = 400, {"erro": "pedido inválido"}
         except _Reject as rej:
             status, body = rej.status, {"erro": rej.why}
@@ -139,9 +171,11 @@ class PonteChats:
         if status != 200:
             self.rejected += 1
         payload = json.dumps(body, ensure_ascii=False).encode()
-        head = (f"HTTP/1.1 {status} {REASONS.get(status, 'Error')}\r\n"
-                "Content-Type: application/json; charset=utf-8\r\n"
-                f"Content-Length: {len(payload)}\r\nConnection: close\r\n\r\n")
+        head = (
+            f"HTTP/1.1 {status} {REASONS.get(status, 'Error')}\r\n"
+            "Content-Type: application/json; charset=utf-8\r\n"
+            f"Content-Length: {len(payload)}\r\nConnection: close\r\n\r\n"
+        )
         try:
             writer.write(head.encode() + payload)
             await writer.drain()

@@ -15,20 +15,25 @@ def register_builtin_actions(
     memory: Memory,
     state: InnerState,
 ) -> None:
-    @registry.register("guardar_fato", "guarda na memória um fato duradouro sobre o dono ou o mundo (não é lembrete)",
-                       params={"texto": "o fato"},
-                       example=("lembra que eu gosto de café sem açúcar",
-                                '[[acao:guardar_fato {"texto": "o dono gosta de café sem açúcar"}]]'))
+    @registry.register(
+        "guardar_fato",
+        "guarda na memória um fato duradouro sobre o dono ou o mundo (não é lembrete)",
+        params={"texto": "o fato"},
+        example=(
+            "lembra que eu gosto de café sem açúcar",
+            '[[acao:guardar_fato {"texto": "o dono gosta de café sem açúcar"}]]',
+        ),
+    )
     def guardar_fato(texto: str) -> str:
         return "anotado" if memory.add_fact(texto) else "já sabia"
 
-    @registry.register("esquecer", "apaga fatos guardados que contenham um trecho",
-                       params={"trecho": "parte do texto"})
+    @registry.register("esquecer", "apaga fatos guardados que contenham um trecho", params={"trecho": "parte do texto"})
     def esquecer(trecho: str) -> str:
         return f"{memory.forget_fact(trecho)} fato(s) apagado(s)"
 
-    @registry.register("criar_tarefa", "anota uma tarefa para você acompanhar em segundo plano",
-                       params={"descricao": "o que fazer"})
+    @registry.register(
+        "criar_tarefa", "anota uma tarefa para você acompanhar em segundo plano", params={"descricao": "o que fazer"}
+    )
     def criar_tarefa(descricao: str) -> str:
         return f"tarefa #{state.add_task(descricao).id} criada"
 

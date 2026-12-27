@@ -51,15 +51,21 @@ async def recv_type(conn, type_, timeout=3.0):
 
 
 async def phone_hello(conn, token=TOKEN):
-    await conn.send(proto.encode(
-        "hello", token=token, version=proto.VERSION,
-        corpo={"nome": "Galaxy do Mateus", "tipo": "celular", "sentidos": ["voz", "microfone"]},
-    ))
+    await conn.send(
+        proto.encode(
+            "hello",
+            token=token,
+            version=proto.VERSION,
+            corpo={"nome": "Galaxy do Mateus", "tipo": "celular", "sentidos": ["voz", "microfone"]},
+        )
+    )
     return await recv(conn)
 
 
 async def pc_hello(conn):
-    await conn.send(proto.encode("hello", token=TOKEN, version=proto.VERSION, corpo={"nome": "pc", "sentidos": ["voz"]}))
+    await conn.send(
+        proto.encode("hello", token=TOKEN, version=proto.VERSION, corpo={"nome": "pc", "sentidos": ["voz"]})
+    )
     return await recv(conn)
 
 
@@ -73,8 +79,13 @@ def responder(messages, json_mode):
 @pytest_asyncio.fixture
 async def core(tmp_path):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0, akemi_token=TOKEN,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        akemi_token=TOKEN,
     )
     llm = EchoProvider(responder)
     server = build(settings, fast=llm, deep=llm, persist=False)
@@ -134,7 +145,8 @@ async def test_welcome_brings_recent_history(core):
     async with connect(core.url, proxy=None) as phone:
         welcome = await phone_hello(phone)
     assert welcome["historico"] == [
-        {"de": "voce", "texto": "primeira"}, {"de": "akemi", "texto": "Resposta: primeira"},
+        {"de": "voce", "texto": "primeira"},
+        {"de": "akemi", "texto": "Resposta: primeira"},
     ]
 
 
@@ -157,8 +169,12 @@ async def test_phone_disconnect_returns_voice_to_pc(core):
 async def test_local_mode_with_chip_on_the_pc(tmp_path):
     """``akemi --celular``: a Akemi roda no PC e o celular conecta nela."""
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, akemi_token=TOKEN,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        akemi_token=TOKEN,
     )
     llm = EchoProvider(responder)
     tts = RecordingTTS()

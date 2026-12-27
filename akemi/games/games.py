@@ -19,11 +19,38 @@ def plain(text: str) -> str:
 
 
 NUMBER_WORDS = {
-    "zero": 0, "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
-    "sete": 7, "oito": 8, "nove": 9, "dez": 10, "onze": 11, "doze": 12, "treze": 13, "quatorze": 14,
-    "catorze": 14, "quinze": 15, "dezesseis": 16, "dezessete": 17, "dezoito": 18, "dezenove": 19,
-    "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 60, "setenta": 70,
-    "oitenta": 80, "noventa": 90, "cem": 100,
+    "zero": 0,
+    "um": 1,
+    "uma": 1,
+    "dois": 2,
+    "duas": 2,
+    "tres": 3,
+    "quatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
+    "dez": 10,
+    "onze": 11,
+    "doze": 12,
+    "treze": 13,
+    "quatorze": 14,
+    "catorze": 14,
+    "quinze": 15,
+    "dezesseis": 16,
+    "dezessete": 17,
+    "dezoito": 18,
+    "dezenove": 19,
+    "vinte": 20,
+    "trinta": 30,
+    "quarenta": 40,
+    "cinquenta": 50,
+    "sessenta": 60,
+    "setenta": 70,
+    "oitenta": 80,
+    "noventa": 90,
+    "cem": 100,
 }
 
 
@@ -133,20 +160,25 @@ class TicTacToe(Game):
 
     def render(self) -> str:
         cells = [c if c != " " else str(i + 1) for i, c in enumerate(self.board)]
-        rows = [" " + " | ".join(cells[r * 3:r * 3 + 3]) for r in range(3)]
+        rows = [" " + " | ".join(cells[r * 3 : r * 3 + 3]) for r in range(3)]
         return "\n---+---+---\n".join(rows)
 
     def status(self) -> str:
         mine = [str(i + 1) for i, c in enumerate(self.board) if c == "O"]
         yours = [str(i + 1) for i, c in enumerate(self.board) if c == "X"]
         free = [str(i + 1) for i, c in enumerate(self.board) if c == " "]
-        return (f"você tem {', '.join(yours) or 'nada'}; eu tenho {', '.join(mine) or 'nada'}; "
-                f"livres: {', '.join(free)}")
+        return (
+            f"você tem {', '.join(yours) or 'nada'}; eu tenho {', '.join(mine) or 'nada'}; "
+            f"livres: {', '.join(free)}"
+        )
 
     def start(self) -> Turn:
         self.board = [" "] * 9
-        return Turn("Jogo da velha! Você é o X e começa. As casas vão de 1 a 9, da esquerda pra direita, "
-                    "começando em cima. Diz o número.", self.render())
+        return Turn(
+            "Jogo da velha! Você é o X e começa. As casas vão de 1 a 9, da esquerda pra direita, "
+            "começando em cima. Diz o número.",
+            self.render(),
+        )
 
     def _pick(self) -> int:
         free = [i for i in range(9) if self.board[i] == " "]
@@ -194,16 +226,23 @@ class TicTacToe(Game):
         if win == "X":
             return Turn("Ganhou. Tá, foi bom. Revanche?", self.render(), True, "dono")
         if win == "O":
-            return Turn(played + self.rng.choice(("E ganhei! Três em linha.", "Velha é comigo mesmo. Ganhei.")),
-                        self.render(), True, "akemi")
+            return Turn(
+                played + self.rng.choice(("E ganhei! Três em linha.", "Velha é comigo mesmo. Ganhei.")),
+                self.render(),
+                True,
+                "akemi",
+            )
         return Turn(played + "Deu velha. Empate.", self.render(), True, "empate")
 
 
 # ===================================================== pedra-papel-tesoura
 MOVES = ("pedra", "papel", "tesoura")
 BEATS = {"pedra": "tesoura", "papel": "pedra", "tesoura": "papel"}
-HOW = {("pedra", "tesoura"): "pedra quebra tesoura", ("papel", "pedra"): "papel embrulha pedra",
-       ("tesoura", "papel"): "tesoura corta papel"}
+HOW = {
+    ("pedra", "tesoura"): "pedra quebra tesoura",
+    ("papel", "pedra"): "papel embrulha pedra",
+    ("tesoura", "papel"): "tesoura corta papel",
+}
 
 
 class RockPaperScissors(Game):
@@ -239,33 +278,95 @@ class RockPaperScissors(Game):
             self.score["akemi"] += 1
             point = f"Tirei {mine}. {HOW[(mine, yours)].capitalize()}, ponto meu."
         if self.score["dono"] >= self.need:
-            return Turn(f"{point} Você ganhou de {self.score['dono']} a {self.score['akemi']}. Revanche?",
-                        self.status(), True, "dono")
+            return Turn(
+                f"{point} Você ganhou de {self.score['dono']} a {self.score['akemi']}. Revanche?",
+                self.status(),
+                True,
+                "dono",
+            )
         if self.score["akemi"] >= self.need:
-            return Turn(f"{point} Ganhei de {self.score['akemi']} a {self.score['dono']}! Quer outra?",
-                        self.status(), True, "akemi")
-        lead = ("Tá empatado" if self.score["dono"] == self.score["akemi"]
-                else f"{max(self.score.values())} a {min(self.score.values())} pra "
-                     f"{'você' if self.score['dono'] > self.score['akemi'] else 'mim'}")
+            return Turn(
+                f"{point} Ganhei de {self.score['akemi']} a {self.score['dono']}! Quer outra?",
+                self.status(),
+                True,
+                "akemi",
+            )
+        lead = (
+            "Tá empatado"
+            if self.score["dono"] == self.score["akemi"]
+            else f"{max(self.score.values())} a {min(self.score.values())} pra "
+            f"{'você' if self.score['dono'] > self.score['akemi'] else 'mim'}"
+        )
         return Turn(f"{point} {lead}. Próxima!", self.status())
 
 
 # ================================================================ forca
 WORDS = {
-    "fruta": ("abacaxi", "banana", "morango", "melancia", "jabuticaba", "goiaba", "maracujá", "pitanga",
-              "caju", "acerola"),
-    "animal": ("cachorro", "girafa", "elefante", "tartaruga", "borboleta", "pinguim", "jacaré", "capivara",
-               "tamanduá", "papagaio"),
-    "coisa de casa": ("teclado", "cadeira", "travesseiro", "geladeira", "ventilador", "liquidificador",
-                      "chuveiro", "tapete"),
+    "fruta": (
+        "abacaxi",
+        "banana",
+        "morango",
+        "melancia",
+        "jabuticaba",
+        "goiaba",
+        "maracujá",
+        "pitanga",
+        "caju",
+        "acerola",
+    ),
+    "animal": (
+        "cachorro",
+        "girafa",
+        "elefante",
+        "tartaruga",
+        "borboleta",
+        "pinguim",
+        "jacaré",
+        "capivara",
+        "tamanduá",
+        "papagaio",
+    ),
+    "coisa de casa": (
+        "teclado",
+        "cadeira",
+        "travesseiro",
+        "geladeira",
+        "ventilador",
+        "liquidificador",
+        "chuveiro",
+        "tapete",
+    ),
     "comida": ("chocolate", "brigadeiro", "pipoca", "coxinha", "feijoada", "pastel", "lasanha", "pamonha"),
     "coisa de jogo": ("controle", "fliperama", "joystick", "tabuleiro", "videogame", "personagem"),
 }
 LETTER_NAMES = {
-    "a": "a", "be": "b", "ce": "c", "de": "d", "e": "e", "efe": "f", "ge": "g", "aga": "h", "i": "i",
-    "jota": "j", "ka": "k", "ca": "k", "ele": "l", "eme": "m", "ene": "n", "o": "o", "pe": "p", "que": "q",
-    "erre": "r", "esse": "s", "te": "t", "u": "u", "ve": "v", "dablio": "w", "xis": "x",
-    "ipsilon": "y", "ze": "z",
+    "a": "a",
+    "be": "b",
+    "ce": "c",
+    "de": "d",
+    "e": "e",
+    "efe": "f",
+    "ge": "g",
+    "aga": "h",
+    "i": "i",
+    "jota": "j",
+    "ka": "k",
+    "ca": "k",
+    "ele": "l",
+    "eme": "m",
+    "ene": "n",
+    "o": "o",
+    "pe": "p",
+    "que": "q",
+    "erre": "r",
+    "esse": "s",
+    "te": "t",
+    "u": "u",
+    "ve": "v",
+    "dablio": "w",
+    "xis": "x",
+    "ipsilon": "y",
+    "ze": "z",
 }
 MAX_MISSES = 6
 
@@ -303,8 +404,11 @@ class Hangman(Game):
         self.word = self.rng.choice(WORDS[self.hint])
         self.key = plain(self.word).replace(" ", "")
         self.found, self.missed = set(), []
-        return Turn(f"Forca! Pensei numa palavra: é {self.hint}, com {len(self.key)} letras. "
-                    f"Você pode errar {MAX_MISSES} vezes. Fala uma letra ou chuta a palavra.", self.render())
+        return Turn(
+            f"Forca! Pensei numa palavra: é {self.hint}, com {len(self.key)} letras. "
+            f"Você pode errar {MAX_MISSES} vezes. Fala uma letra ou chuta a palavra.",
+            self.render(),
+        )
 
     def masked(self) -> str:
         return " ".join(c.upper() if plain(c) in self.found else "_" for c in self.word)
@@ -377,8 +481,9 @@ class GuessNumber(Game):
             return Turn(f"É de 1 a {self.top}, espertinho.")
         self.tries += 1
         if n == self.secret:
-            return Turn(f"Acertou! Era {n}, em {self.tries} tentativa{'s' if self.tries > 1 else ''}.",
-                        over=True, winner="dono")
+            return Turn(
+                f"Acertou! Era {n}, em {self.tries} tentativa{'s' if self.tries > 1 else ''}.", over=True, winner="dono"
+            )
         if self.tries >= self.max_tries:
             return Turn(f"Acabaram as chances! Era {self.secret}. Quer outra?", over=True, winner="akemi")
         hint = "Mais alto." if n < self.secret else "Mais baixo."

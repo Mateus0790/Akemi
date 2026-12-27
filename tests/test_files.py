@@ -62,8 +62,15 @@ def make(root, llm=None, **kw):
 # ----------------------------------------------------------------- achar
 @pytest.mark.parametrize(
     "spoken,name",
-    [("Codes", "Codes"), ("a pasta Codes", "Codes"), ("codes", "Codes"), ("contrato.txt", "contrato.txt"),
-     ("o arquivo contrato ponto txt", "contrato.txt"), ("contrato", "contrato.txt"), ("codez", "Codes")],
+    [
+        ("Codes", "Codes"),
+        ("a pasta Codes", "Codes"),
+        ("codes", "Codes"),
+        ("contrato.txt", "contrato.txt"),
+        ("o arquivo contrato ponto txt", "contrato.txt"),
+        ("contrato", "contrato.txt"),
+        ("codez", "Codes"),
+    ],
 )
 def test_locate_by_spoken_name(tree, spoken, name):
     a, _ = make(tree)
@@ -106,8 +113,16 @@ def test_link_out_of_allowed_folder_is_refused(tree):
 
 @pytest.mark.parametrize(
     "path,blocked",
-    [(".env", True), ("Codes/.git/config", True), ("a/node_modules/x.js", True), ("minhas senhas.txt", True),
-     ("chave.pem", True), ("id_rsa", True), ("Codes/bot.py", False), ("contrato.pdf", False)],
+    [
+        (".env", True),
+        ("Codes/.git/config", True),
+        ("a/node_modules/x.js", True),
+        ("minhas senhas.txt", True),
+        ("chave.pem", True),
+        ("id_rsa", True),
+        ("Codes/bot.py", False),
+        ("contrato.pdf", False),
+    ],
 )
 def test_blocked_names(path, blocked):
     from pathlib import Path
@@ -149,8 +164,10 @@ def test_folder_respects_limit_and_says_so(tree):
 
 def test_read_docx(tmp_path):
     path = tmp_path / "a.docx"
-    xml = ('<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
-           "<w:p><w:r><w:t>Cláusula </w:t></w:r><w:r><w:t>primeira</w:t></w:r></w:p></w:body></w:document>")
+    xml = (
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+        "<w:p><w:r><w:t>Cláusula </w:t></w:r><w:r><w:t>primeira</w:t></w:r></w:p></w:body></w:document>"
+    )
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("word/document.xml", xml)
     assert read_text(path, 1000) == "Cláusula primeira"
@@ -332,15 +349,17 @@ def test_result_stays_out_of_permanent_memory(tmp_path, tree):
 # ---------------------------------------------------- pedidos sem o modelo
 @pytest.mark.parametrize(
     "text,alvo,pergunta",
-    [("Akemi, analisa a pasta Codes.", "Codes", ""),
-     ("analisa a pasta projeto-teste e me conta do que se trata", "projeto-teste", "do que se trata"),
-     ("lê o contrato e me diz qual é o prazo", "contrato", "qual é o prazo"),
-     ("Akemi lê o contrato de aluguel", "contrato de aluguel", ""),
-     ("resume o arquivo contrato.pdf pra mim", "contrato.pdf", ""),
-     ("resume contrato.pdf", "contrato.pdf", ""),
-     ("dá uma olhada na pasta Codes e me fala o que é o bot.py", "Codes", "o que é o bot.py"),
-     ("pode ler o documento notas por favor", "notas", ""),
-     ("Por favor, analise o arquivo relatorio.docx", "relatorio.docx", "")],
+    [
+        ("Akemi, analisa a pasta Codes.", "Codes", ""),
+        ("analisa a pasta projeto-teste e me conta do que se trata", "projeto-teste", "do que se trata"),
+        ("lê o contrato e me diz qual é o prazo", "contrato", "qual é o prazo"),
+        ("Akemi lê o contrato de aluguel", "contrato de aluguel", ""),
+        ("resume o arquivo contrato.pdf pra mim", "contrato.pdf", ""),
+        ("resume contrato.pdf", "contrato.pdf", ""),
+        ("dá uma olhada na pasta Codes e me fala o que é o bot.py", "Codes", "o que é o bot.py"),
+        ("pode ler o documento notas por favor", "notas", ""),
+        ("Por favor, analise o arquivo relatorio.docx", "relatorio.docx", ""),
+    ],
 )
 def test_clear_requests_skip_the_model(text, alvo, pergunta):
     call = parse_request(text)
@@ -350,8 +369,17 @@ def test_clear_requests_skip_the_model(text, alvo, pergunta):
 
 @pytest.mark.parametrize(
     "text",
-    ["olha isso", "lê pra mim a notícia", "resume o filme", "o que tem na pasta?", "analisa a situação",
-     "ela leu o arquivo ontem", "não analisa a pasta", "analisa a pasta", "que horas são"],
+    [
+        "olha isso",
+        "lê pra mim a notícia",
+        "resume o filme",
+        "o que tem na pasta?",
+        "analisa a situação",
+        "ela leu o arquivo ontem",
+        "não analisa a pasta",
+        "analisa a pasta",
+        "que horas são",
+    ],
 )
 def test_other_phrases_stay_with_the_model(text):
     assert parse_request(text) is None

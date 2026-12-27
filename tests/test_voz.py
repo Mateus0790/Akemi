@@ -171,8 +171,13 @@ class RecordingTTS(TTSEngine):
 
 def make_akemi(tmp_path, reply):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0, self_improve_interval_s=0,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        self_improve_interval_s=0,
     )
     llm = EchoProvider(lambda m, j: "{}" if j else reply)
     tts = RecordingTTS()
@@ -188,8 +193,9 @@ async def test_guest_cannot_trigger_actions_or_learn_about_owner(tmp_path):
     akemi.memory.add_fact("Mateus mora em Curitiba")
     await akemi.start()
     try:
-        akemi.bus.publish(Event("voice.guest", {"text": "abre o Spotify", "quem": "outro"},
-                                source="mic", trust=Trust.PUBLIC))
+        akemi.bus.publish(
+            Event("voice.guest", {"text": "abre o Spotify", "quem": "outro"}, source="mic", trust=Trust.PUBLIC)
+        )
         await akemi.bus.drain()
         await asyncio.sleep(0.2)
         assert opened == []  # a ação foi negada
@@ -255,7 +261,9 @@ def test_chip_with_broken_voice_is_refused(tmp_path):
 
 
 # ============================================== com o modelo de verdade (opcional)
-@pytest.mark.skipif(not os.environ.get("AKEMI_VOICE_MODEL"), reason="defina AKEMI_VOICE_MODEL para testar o modelo real")
+@pytest.mark.skipif(
+    not os.environ.get("AKEMI_VOICE_MODEL"), reason="defina AKEMI_VOICE_MODEL para testar o modelo real"
+)
 def test_real_model_loads_and_embeds():
     from akemi.audio.voice_id import SherpaEmbedder
 

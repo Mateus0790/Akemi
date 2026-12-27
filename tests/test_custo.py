@@ -23,14 +23,14 @@ class FakeProvider(LLMProvider):
         self.usage = usage
         self.calls = 0
 
-    async def complete(self, messages, *, model, max_tokens=300, temperature=0.8,
-                       json_mode=False, origin="desconhecida"):
+    async def complete(
+        self, messages, *, model, max_tokens=300, temperature=0.8, json_mode=False, origin="desconhecida"
+    ):
         self.calls += 1
         self.last_usage = self.usage
         return "resposta"
 
-    async def stream(self, messages, *, model, max_tokens=300, temperature=0.8,
-                     origin="desconhecida"):
+    async def stream(self, messages, *, model, max_tokens=300, temperature=0.8, origin="desconhecida"):
         self.calls += 1
         self.last_usage = self.usage
         yield "res"
@@ -143,10 +143,13 @@ def _client(handler, base="https://x/v1"):
 @pytest.mark.asyncio
 async def test_openai_provider_reads_usage():
     def handler(req):
-        return httpx.Response(200, json={
-            "choices": [{"message": {"content": "oi"}}],
-            "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "oi"}}],
+                "usage": {"prompt_tokens": 11, "completion_tokens": 7, "total_tokens": 18},
+            },
+        )
 
     p = OpenAICompatibleProvider("https://x/v1", client=_client(handler))
     await p.complete(MSGS, model="m")
@@ -179,10 +182,13 @@ async def test_openai_stream_reads_usage_and_retries_without_stream_options():
 @pytest.mark.asyncio
 async def test_anthropic_provider_reads_usage():
     def handler(req):
-        return httpx.Response(200, json={
-            "content": [{"type": "text", "text": "oi"}],
-            "usage": {"input_tokens": 20, "output_tokens": 4},
-        })
+        return httpx.Response(
+            200,
+            json={
+                "content": [{"type": "text", "text": "oi"}],
+                "usage": {"input_tokens": 20, "output_tokens": 4},
+            },
+        )
 
     p = AnthropicProvider("k", client=_client(handler, "https://a/v1"))
     await p.complete(MSGS, model="claude")

@@ -227,8 +227,9 @@ class Vida:
         )
         try:
             with origem("vida"):
-                raw = await llm.complete([Message("user", prompt)], model=model, max_tokens=150,
-                                         temperature=0.2, json_mode=True)
+                raw = await llm.complete(
+                    [Message("user", prompt)], model=model, max_tokens=150, temperature=0.2, json_mode=True
+                )
         except ProviderError as exc:
             logger.warning("vida learn failed", error=str(exc))
             return []
@@ -275,8 +276,11 @@ class Vida:
 
     def _late_now(self, now: float) -> bool:
         t = time.localtime(now)
-        return (t.tm_hour in LATE_HOURS and now - self.last_active_at < ACTIVE_WINDOW_S
-                and self.late_said_on != time.strftime("%Y-%m-%d", t))
+        return (
+            t.tm_hour in LATE_HOURS
+            and now - self.last_active_at < ACTIVE_WINDOW_S
+            and self.late_said_on != time.strftime("%Y-%m-%d", t)
+        )
 
     def hints(self, now: float | None = None, *, reply: bool) -> tuple[str, list[str]]:
         """Dicas para o prompt e as chaves do que foi dito (para :meth:`said`).
@@ -318,8 +322,11 @@ class Vida:
                 keys.append(f"plano:{p.id}")
         if not lines:
             return "", []
-        head = ("Coisas da vida dele para você ter em mente nesta resposta:\n" if reply
-                else "Você quer puxar um assunto com ele agora. Use o \"falar\" para isso:\n")
+        head = (
+            "Coisas da vida dele para você ter em mente nesta resposta:\n"
+            if reply
+            else 'Você quer puxar um assunto com ele agora. Use o "falar" para isso:\n'
+        )
         return head + "\n".join(f"- {x}" for x in lines), keys
 
     def said(self, keys: list[str], now: float | None = None) -> None:
@@ -360,14 +367,18 @@ class Vida:
 
 
 def register_vida_actions(registry, vida: Vida) -> None:
-    @registry.register("listar_combinados", "diz os planos do dono e as datas importantes que você anotou",
-                       speak_result=True)
+    @registry.register(
+        "listar_combinados", "diz os planos do dono e as datas importantes que você anotou", speak_result=True
+    )
     def listar_combinados() -> str:
         return vida.describe()
 
-    @registry.register("esquecer_combinado", "esquece um plano ou data importante anotado (número ou trecho)",
-                       params={"qual": "número ou parte do texto"},
-                       example=("esquece aquilo da prova", '[[acao:esquecer_combinado {"qual": "prova"}]]'))
+    @registry.register(
+        "esquecer_combinado",
+        "esquece um plano ou data importante anotado (número ou trecho)",
+        params={"qual": "número ou parte do texto"},
+        example=("esquece aquilo da prova", '[[acao:esquecer_combinado {"qual": "prova"}]]'),
+    )
     def esquecer_combinado(qual: str) -> str:
         n = vida.forget(str(qual))
         return f"{n} item(ns) esquecido(s)" if n else "não achei isso anotado"

@@ -19,10 +19,30 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 MONTHS = {
-    "janeiro": 1, "jan": 1, "fevereiro": 2, "fev": 2, "marco": 3, "mar": 3, "abril": 4, "abr": 4,
-    "maio": 5, "mai": 5, "junho": 6, "jun": 6, "julho": 7, "jul": 7, "agosto": 8, "ago": 8,
-    "setembro": 9, "set": 9, "outubro": 10, "out": 10, "novembro": 11, "nov": 11,
-    "dezembro": 12, "dez": 12,
+    "janeiro": 1,
+    "jan": 1,
+    "fevereiro": 2,
+    "fev": 2,
+    "marco": 3,
+    "mar": 3,
+    "abril": 4,
+    "abr": 4,
+    "maio": 5,
+    "mai": 5,
+    "junho": 6,
+    "jun": 6,
+    "julho": 7,
+    "jul": 7,
+    "agosto": 8,
+    "ago": 8,
+    "setembro": 9,
+    "set": 9,
+    "outubro": 10,
+    "out": 10,
+    "novembro": 11,
+    "nov": 11,
+    "dezembro": 12,
+    "dez": 12,
 }
 WEEKDAYS = {"segunda": 0, "terca": 1, "quarta": 2, "quinta": 3, "sexta": 4, "sabado": 5, "domingo": 6}
 WEEKDAY_NAMES = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
@@ -42,11 +62,35 @@ def fold(text: str) -> str:
 
 # ----------------------------------------------------------------- números
 _WORDS = {
-    "um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5, "seis": 6,
-    "sete": 7, "oito": 8, "nove": 9, "dez": 10, "onze": 11, "doze": 12, "treze": 13,
-    "catorze": 14, "quatorze": 14, "quinze": 15, "dezesseis": 16, "dezessete": 17,
-    "dezoito": 18, "dezenove": 19, "vinte": 20, "trinta": 30, "quarenta": 40,
-    "cinquenta": 50, "sessenta": 60, "noventa": 90, "cem": 100,
+    "um": 1,
+    "uma": 1,
+    "dois": 2,
+    "duas": 2,
+    "tres": 3,
+    "quatro": 4,
+    "cinco": 5,
+    "seis": 6,
+    "sete": 7,
+    "oito": 8,
+    "nove": 9,
+    "dez": 10,
+    "onze": 11,
+    "doze": 12,
+    "treze": 13,
+    "catorze": 14,
+    "quatorze": 14,
+    "quinze": 15,
+    "dezesseis": 16,
+    "dezessete": 17,
+    "dezoito": 18,
+    "dezenove": 19,
+    "vinte": 20,
+    "trinta": 30,
+    "quarenta": 40,
+    "cinquenta": 50,
+    "sessenta": 60,
+    "noventa": 90,
+    "cem": 100,
 }
 _UNITS = "um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove"
 _SIMPLE = "|".join(sorted(_WORDS, key=len, reverse=True))
@@ -128,8 +172,12 @@ _HOUR_TAIL = r"(?:\s*(?:horas?|hrs?)(?![a-z])|\s*(?:h|:|\.)\s*(?P<m>\d{2})?(?:mi
 _HOUR = rf"(?P<h>\d{{1,2}}(?![0-9])|(?:{_HOUR_WORDS})(?![a-z]))"
 # "às 9", "pras 18h", "lá pelas 7"; o "às" vira "as" sem acento.
 AT_WORD = re.compile(
-    _W + r"(?:as|pras|pelas|ate\s+as|para\s+as|depois\s+das|a\s+partir\s+das|por\s+volta\s+das)\s+"
-    + _HOUR + _HOUR_TAIL + "?" + _AND_MIN
+    _W
+    + r"(?:as|pras|pelas|ate\s+as|para\s+as|depois\s+das|a\s+partir\s+das|por\s+volta\s+das)\s+"
+    + _HOUR
+    + _HOUR_TAIL
+    + "?"
+    + _AND_MIN
 )
 # "à uma", "à 1h"
 AT_ONE = re.compile(_W + r"a\s+(?P<h>uma(?![a-z])|1(?![0-9]))" + _HOUR_TAIL + "?" + _AND_MIN)
@@ -144,7 +192,9 @@ _AFTER_BARE = re.compile(
     r"|n[ao]\s|em\s|eu\s|tem\s|tenho\s|vou\s|preciso\s)"
 )
 PERIOD = re.compile(
-    _W + r"(?:(?:d[aoe]|a|na|pela|nest[ae]|ness[ae]|essa|esta|hoje\s+a|hoje\s+de)\s+)(?P<p>manha|tarde|noite|madrugada)" + _E
+    _W
+    + r"(?:(?:d[aoe]|a|na|pela|nest[ae]|ness[ae]|essa|esta|hoje\s+a|hoje\s+de)\s+)(?P<p>manha|tarde|noite|madrugada)"
+    + _E
 )
 DAY_AFTER = re.compile(_W + r"depois\s+de\s+amanha" + _E)
 TOMORROW = re.compile(_W + r"amanha" + _E)
@@ -193,7 +243,7 @@ def _clock_time(f: str) -> _Clock | None:
             minute = int(m["m"]) if has_m else _minutes_word(m["mw"])
             if h > 23 or minute > 59:
                 continue
-            explicit = has_m or re.match(r"\s*(?:h|:|\.)", f[m.end("h"):]) is not None
+            explicit = has_m or re.match(r"\s*(?:h|:|\.)", f[m.end("h") :]) is not None
             if pattern is AT_WORD and not explicit and not m["mw"] and not _AFTER_BARE.match(f, m.end()):
                 continue  # "as 2 coisas": é artigo, não horário
             return _Clock(h, minute, m.span(), not explicit)
@@ -255,7 +305,7 @@ def find_when(text: str, now: datetime | None = None) -> When | None:
             return None  # "30/02"
         day = (found.date() - now.date()).days
         spans.append(span)
-        f = f[: span[0]] + " " * (span[1] - span[0]) + f[span[1]:]  # o "12" de "05/12" não é hora
+        f = f[: span[0]] + " " * (span[1] - span[0]) + f[span[1] :]  # o "12" de "05/12" não é hora
     elif m := DAY_AFTER.search(f):
         day = 2
         spans.append(m.span())

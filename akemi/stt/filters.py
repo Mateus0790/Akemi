@@ -66,8 +66,13 @@ def contains_wake_word(text: str, wake_words: Iterable[str], threshold: float = 
     return False
 
 
-def is_echo(text: str, recent_speech: Iterable[tuple[float, str]], window_s: float = 6.0,
-            threshold: float = 0.6, now: float | None = None) -> bool:
+def is_echo(
+    text: str,
+    recent_speech: Iterable[tuple[float, str]],
+    window_s: float = 6.0,
+    threshold: float = 0.6,
+    now: float | None = None,
+) -> bool:
     """True se o texto parece ser a própria Akemi saindo da caixa de som."""
     now = now or time.time()
     t = _clean(text)

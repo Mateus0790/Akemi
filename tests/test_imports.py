@@ -4,8 +4,19 @@ import subprocess
 import sys
 
 # Pacotes dos extras de áudio, voz e visão: nenhum vem na imagem do servidor.
-OPTIONAL = ["webrtcvad", "pyaudiowpatch", "sounddevice", "faster_whisper", "ctranslate2", "sherpa_onnx",
-            "piper", "kokoro_onnx", "mss", "PIL", "pytesseract"]
+OPTIONAL = [
+    "webrtcvad",
+    "pyaudiowpatch",
+    "sounddevice",
+    "faster_whisper",
+    "ctranslate2",
+    "sherpa_onnx",
+    "piper",
+    "kokoro_onnx",
+    "mss",
+    "PIL",
+    "pytesseract",
+]
 
 
 def test_server_starts_without_audio_extras():

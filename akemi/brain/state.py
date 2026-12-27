@@ -203,14 +203,9 @@ class InnerState:
                 senses = ", ".join(SENSE_LABEL.get(x, x) for x in self.senses) or "nenhum sentido"
                 lines.append(f"Seu corpo agora: {self.body} ({senses}).")
             else:
-                lines.append(
-                    f"Você está sem corpo agora (o último foi {self.body}): só pensa e responde o chat."
-                )
+                lines.append(f"Você está sem corpo agora (o último foi {self.body}): só pensa e responde o chat.")
         if self.open_tasks:
-            lines.append(
-                "Tarefas pendentes: "
-                + "; ".join(f"#{t.id} {t.description}" for t in self.open_tasks[:5])
-            )
+            lines.append("Tarefas pendentes: " + "; ".join(f"#{t.id} {t.description}" for t in self.open_tasks[:5]))
         if self.recent_thoughts:
             lines.append("Seus últimos pensamentos: " + " | ".join(list(self.recent_thoughts)[-3:]))
         if self.last_owner_interaction_at:
