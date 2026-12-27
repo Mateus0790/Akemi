@@ -1,0 +1,36 @@
+name: Registro (Rust)
+
+# Testa o crate rust-core/akemi-registro (log de auditoria e fila de confirmações).
+on:
+  push:
+    paths:
+      - "rust-core/akemi-registro/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/registro.yml"
+  pull_request:
+    paths:
+      - "rust-core/akemi-registro/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/registro.yml"
+  workflow_dispatch:
+
+jobs:
+  registro:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: cargo test
+        run: cargo test --manifest-path rust-core/Cargo.toml -p akemi-registro
+
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml -p akemi-registro --all-targets -- -D warnings
