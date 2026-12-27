@@ -38,7 +38,9 @@ from typing import Any
 VERSION = 1
 MAX_TEXT = 4000
 AMBIENT_KINDS = {"screen", "audio"}
-SENSES = ("voz", "microfone", "tela", "audio_pc", "acoes", "chamada")
+# "display" (olhos/expressão) e "servo" (movimento limitado) são do corpo
+# ESP32 de mesa; corpos antigos não os anunciam e nada muda para eles.
+SENSES = ("voz", "microfone", "tela", "audio_pc", "acoes", "chamada", "display", "servo")
 EVOLUTION_ACTIONS = {"listar", "evoluir", "aprovar", "rejeitar", "desfazer"}
 BUG_REPORT_ACTIONS = {"preview", "editar", "enviar", "descartar"}
 
