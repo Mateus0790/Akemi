@@ -140,3 +140,4 @@ akemi/_assinatura.json
 # Núcleo Rust (rust-core): saída do cargo e wheels gerados
 rust-core/target/
 wheelhouse/
+rust-core/akemi-esp32/target/

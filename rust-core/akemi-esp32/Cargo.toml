@@ -1,0 +1,36 @@
+[package]
+name = "akemi-esp32"
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Firmware do corpo fino da Akemi em ESP32-S3: olhos, voz e servos; a mente fica no núcleo"
+publish = false
+
+# Fora do workspace do rust-core: o alvo é xtensa-esp32s3-espidf (toolchain
+# própria via espup) e as dependências do ESP-IDF não compilam no host.
+# A biblioteca de lógica pura compila e testa no host com `cargo test`.
+[workspace]
+
+[lib]
+name = "akemi_esp32"
+path = "src/lib.rs"
+
+[[bin]]
+name = "akemi-esp32"
+path = "src/main.rs"
+required-features = ["esp32"]
+
+[features]
+default = []
+# Binário do ESP32-S3 (Wi-Fi, WebSocket, NVS). Só com a toolchain do espup.
+esp32 = ["dep:esp-idf-svc", "dep:esp-idf-hal", "dep:embedded-svc"]
+
+[dependencies]
+serde_json = "1"
+log = "0.4"
+esp-idf-svc = { version = "0.51", optional = true, features = ["binstart"] }
+esp-idf-hal = { version = "0.45", optional = true }
+embedded-svc = { version = "0.28", optional = true }
+
+[profile.release]
+opt-level = "s"
