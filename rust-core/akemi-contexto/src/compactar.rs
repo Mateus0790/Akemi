@@ -66,6 +66,7 @@ pub fn compactar_com(
         });
     }
 
+    validar_mensagens(&atuais)?;
     let ids_finais: HashSet<String> = atuais.iter().map(|m| m.id.clone()).collect();
     relatorio.ids_removidos = mensagens
         .iter()
@@ -189,6 +190,7 @@ fn fase_resumo(mensagens: &mut Vec<Mensagem>, orcamento: &OrcamentoContexto, rel
         return;
     }
 
+    let mut ids_usados: HashSet<String> = mensagens.iter().map(|m| m.id.clone()).collect();
     let mut saida = Vec::new();
     let mut bloco: Vec<Mensagem> = Vec::new();
     for (i, mensagem) in mensagens.iter().enumerate() {
@@ -197,14 +199,14 @@ fn fase_resumo(mensagens: &mut Vec<Mensagem>, orcamento: &OrcamentoContexto, rel
             continue;
         }
         if !bloco.is_empty() {
-            saida.push(montar_resumo(&bloco));
+            saida.push(montar_resumo(&bloco, &mut ids_usados));
             bloco.clear();
             relatorio.resumo_gerado = true;
         }
         saida.push(mensagem.clone());
     }
     if !bloco.is_empty() {
-        saida.push(montar_resumo(&bloco));
+        saida.push(montar_resumo(&bloco, &mut ids_usados));
         relatorio.resumo_gerado = true;
     }
     *mensagens = saida;
@@ -246,7 +248,7 @@ fn mascara_compactavel(mensagens: &[Mensagem], orcamento: &OrcamentoContexto) ->
     compactavel
 }
 
-fn montar_resumo(bloco: &[Mensagem]) -> Mensagem {
+fn montar_resumo(bloco: &[Mensagem], ids_usados: &mut HashSet<String>) -> Mensagem {
     let mut min_ts = i64::MAX;
     let mut max_ts = i64::MIN;
     let mut turnos = 0u32;
@@ -294,13 +296,28 @@ fn montar_resumo(bloco: &[Mensagem]) -> Mensagem {
     }
 
     Mensagem {
-        id: format!("resumo-{min_ts}-{max_ts}-{}", bloco.len()),
+        id: id_resumo_unico(min_ts, max_ts, bloco.len(), ids_usados),
         papel: Papel::Resumo,
         conteudo: limitar_chars(&conteudo, LIMITE_CHARS_RESUMO),
         ferramenta: None,
         call_id: None,
         fixada: false,
         timestamp_ms: max_ts,
+    }
+}
+
+fn id_resumo_unico(min_ts: i64, max_ts: i64, n: usize, ids_usados: &mut HashSet<String>) -> String {
+    let base = format!("resumo-{min_ts}-{max_ts}-{n}");
+    if ids_usados.insert(base.clone()) {
+        return base;
+    }
+    let mut sufixo = 2u32;
+    loop {
+        let candidata = format!("{base}-{sufixo}");
+        if ids_usados.insert(candidata.clone()) {
+            return candidata;
+        }
+        sufixo = sufixo.saturating_add(1);
     }
 }
 
@@ -487,6 +504,34 @@ mod tests {
         let orcamento = OrcamentoContexto::novo(40, 10, 80, 1, 20).unwrap();
         let erro = compactar_com(&msgs, &orcamento, &EstimadorTokens::padrao()).unwrap_err();
         assert!(matches!(erro, ErroContexto::OrcamentoInsuficiente { .. }));
+    }
+
+    #[test]
+    fn resumo_nao_colide_com_id_existente() {
+        let primeira = compactar_com(&conversa_longa(), &orcamento_apertado(), &EstimadorTokens::padrao()).unwrap();
+        let id_resumo = primeira
+            .mensagens
+            .iter()
+            .find(|m| m.papel == Papel::Resumo)
+            .unwrap()
+            .id
+            .clone();
+
+        let mut msgs = conversa_longa();
+        msgs.push(Mensagem::nova(
+            id_resumo.clone(),
+            Papel::Assistente,
+            "id propositalmente igual ao resumo gerado",
+            200,
+        ));
+        let resultado = compactar_com(&msgs, &orcamento_apertado(), &EstimadorTokens::padrao()).unwrap();
+        let mut ids = HashSet::new();
+        for mensagem in &resultado.mensagens {
+            assert!(ids.insert(mensagem.id.clone()), "id duplicado: {}", mensagem.id);
+        }
+        assert!(resultado.mensagens.iter().any(|m| m.id == id_resumo));
+        let segunda = compactar_com(&resultado.mensagens, &orcamento_apertado(), &EstimadorTokens::padrao());
+        assert!(segunda.is_ok(), "segunda compactação não pode falhar por id duplicado");
     }
 
     #[test]
