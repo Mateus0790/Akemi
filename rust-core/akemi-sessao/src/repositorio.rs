@@ -83,13 +83,14 @@ pub fn registrar_evento(
     }
     validar_transicao(resumo.status, &tipo)?;
 
-    let mut eventos = listar_todos(&tx, sessao_id)?;
+    let eventos = listar_todos(&tx, sessao_id)?;
     validar_contra_estado(&eventos, &tipo, resumo.ultimo_seq)?;
 
     let seq = resumo
         .ultimo_seq
         .checked_add(1)
         .ok_or_else(|| ErroSessao::SeqInvalido("seq estourou u64".into()))?;
+    let status = status_apos_evento(resumo.status, &tipo);
     let envelope = EnvelopeEvento {
         seq,
         sessao_id: sessao_id.to_string(),
@@ -98,9 +99,9 @@ pub fn registrar_evento(
         tipo,
     };
     gravar_envelope(&tx, &envelope)?;
-    eventos.push(envelope.clone());
-    let estado = projetar(&eventos)?;
-    atualizar_resumo(&tx, sessao_id, estado.status, seq, timestamp_ms)?;
+    // O relógio do corpo pode vir atrasado; a ordem da lista não anda para trás.
+    let atualizado_em_ms = resumo.atualizado_em_ms.max(timestamp_ms);
+    atualizar_resumo(&tx, sessao_id, status, seq, atualizado_em_ms)?;
     tx.commit()?;
     Ok(envelope)
 }
@@ -218,6 +219,10 @@ pub fn ramificar_sessao(
     )?;
 
     for original in prefixo.iter().filter(|e| e.seq > 1) {
+        // Arquivo é terminal na origem; o ramo precisa nascer gravável.
+        if matches!(original.tipo, EventoSessao::SessaoArquivada) {
+            continue;
+        }
         gravar_envelope(
             &tx,
             &EnvelopeEvento {
@@ -253,6 +258,15 @@ pub fn projetar_sessao(conn: &Connection, sessao_id: &str) -> Result<EstadoSessa
     exigir_texto(sessao_id, "sessao_id")?;
     let _ = ler_resumo(conn, sessao_id)?;
     projetar(&listar_todos(conn, sessao_id)?)
+}
+
+fn status_apos_evento(atual: StatusSessao, tipo: &EventoSessao) -> StatusSessao {
+    match tipo {
+        EventoSessao::SessaoPausada { .. } => StatusSessao::Pausada,
+        EventoSessao::SessaoRetomada => StatusSessao::Ativa,
+        EventoSessao::SessaoArquivada => StatusSessao::Arquivada,
+        _ => atual,
+    }
 }
 
 fn validar_payload(tipo: &EventoSessao) -> Result<(), ErroSessao> {

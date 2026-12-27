@@ -139,6 +139,50 @@ fn ramificar_nao_altera_origem_e_copia_prefixo() {
 }
 
 #[test]
+fn ramificar_sessao_arquivada_nasce_gravavel() {
+    let repo = RepositorioSessao::em_memoria().unwrap();
+    let origem = repo.criar_sessao(nova("Original", "painel", 1)).unwrap();
+    repo.registrar_evento(&origem.id, "painel", usuario("u1", "um"), Some(2))
+        .unwrap();
+    repo.registrar_evento(&origem.id, "painel", EventoSessao::SessaoArquivada, Some(3))
+        .unwrap();
+
+    let ramo = repo
+        .ramificar_sessao(&origem.id, 3, "Ramo vivo", "celular", Some(4))
+        .unwrap();
+    assert_eq!(ramo.fork_seq, Some(3));
+    assert_eq!(ramo.status, StatusSessao::Ativa);
+    assert_eq!(ramo.ultimo_seq, 2);
+
+    let eventos_ramo = repo.listar_eventos_apos(&ramo.id, 0, 10).unwrap();
+    assert_eq!(eventos_ramo.len(), 2);
+    assert!(matches!(eventos_ramo[1].tipo, EventoSessao::MensagemUsuario { .. }));
+
+    repo.registrar_evento(&ramo.id, "celular", assistente("a1", "sigo daqui"), Some(5))
+        .unwrap();
+    let origem_depois = repo.projetar_sessao(&origem.id).unwrap();
+    assert_eq!(origem_depois.status, StatusSessao::Arquivada);
+    assert_eq!(origem_depois.ultimo_seq, 3);
+}
+
+#[test]
+fn timestamp_atrasado_nao_recua_a_atividade() {
+    let repo = RepositorioSessao::em_memoria().unwrap();
+    let ativa = repo.criar_sessao(nova("Ativa", "painel", 30)).unwrap();
+    let outra = repo.criar_sessao(nova("Outra", "painel", 20)).unwrap();
+    repo.registrar_evento(&ativa.id, "celular", usuario("u1", "oi"), Some(5))
+        .unwrap();
+
+    let lista = repo.listar_sessoes(false).unwrap();
+    assert_eq!(lista[0].id, ativa.id);
+    assert_eq!(lista[0].atualizado_em_ms, 30);
+    assert_eq!(lista[1].id, outra.id);
+
+    let eventos = repo.listar_eventos_apos(&ativa.id, 1, 10).unwrap();
+    assert_eq!(eventos[0].timestamp_ms, 5);
+}
+
+#[test]
 fn ramificar_ate_seq_1_so_cria() {
     let repo = RepositorioSessao::em_memoria().unwrap();
     let origem = repo.criar_sessao(nova("Original", "painel", 1)).unwrap();
