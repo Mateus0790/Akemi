@@ -53,6 +53,18 @@ pub struct PainelApp {
     selected_model: Option<String>,
     pending_apply: Arc<Mutex<Option<PendingApply>>>,
     job_generation: Arc<std::sync::atomic::AtomicU64>,
+    atualizacao: Arc<Mutex<EstadoAtualizacao>>,
+}
+
+#[derive(Debug, Clone)]
+enum EstadoAtualizacao {
+    Ocioso,
+    Checando,
+    EmDia { versao: String },
+    Disponivel { versao: String },
+    Aplicando { etapa: String },
+    Reiniciar { versao: String },
+    Falhou { motivo: String },
 }
 
 #[derive(Debug, Clone)]
@@ -101,6 +113,7 @@ impl PainelApp {
             selected_model: None,
             pending_apply: Arc::new(Mutex::new(None)),
             job_generation: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            atualizacao: Arc::new(Mutex::new(EstadoAtualizacao::Ocioso)),
             project,
         };
         app.reload_from_project();
@@ -108,7 +121,83 @@ impl PainelApp {
         let port = configured_port(app.value("local_llm_port"));
         app.sidecar = Arc::new(Mutex::new(Sidecar::with_port(&data, port)));
         app.refresh_recommendations();
+        app.iniciar_checagem_atualizacao();
         app
+    }
+
+    fn iniciar_checagem_atualizacao(&self) {
+        if let Ok(mut estado) = self.atualizacao.lock() {
+            *estado = EstadoAtualizacao::Checando;
+        }
+        let slot = Arc::clone(&self.atualizacao);
+        std::thread::spawn(move || {
+            let resultado = akemi_atualizador::checar(akemi_atualizador::REPO_PADRAO, env!("CARGO_PKG_VERSION"));
+            if let Ok(mut estado) = slot.lock() {
+                *estado = match resultado {
+                    Ok(rel) if rel.tem_atualizacao => EstadoAtualizacao::Disponivel {
+                        versao: rel.versao_remota,
+                    },
+                    Ok(rel) => EstadoAtualizacao::EmDia {
+                        versao: rel.versao_atual,
+                    },
+                    Err(err) => EstadoAtualizacao::Falhou {
+                        motivo: err.to_string(),
+                    },
+                };
+            }
+        });
+    }
+
+    fn iniciar_aplicacao_atualizacao(&self) {
+        if let Ok(mut estado) = self.atualizacao.lock() {
+            *estado = EstadoAtualizacao::Aplicando {
+                etapa: "começando a atualização…".into(),
+            };
+        }
+        let slot = Arc::clone(&self.atualizacao);
+        std::thread::spawn(move || {
+            let destino = match std::env::current_exe() {
+                Ok(p) => p,
+                Err(err) => {
+                    if let Ok(mut estado) = slot.lock() {
+                        *estado = EstadoAtualizacao::Falhou {
+                            motivo: err.to_string(),
+                        };
+                    }
+                    return;
+                }
+            };
+            let slot_progresso = Arc::clone(&slot);
+            let mut progresso = |etapa: &str| {
+                if let Ok(mut estado) = slot_progresso.lock() {
+                    *estado = EstadoAtualizacao::Aplicando {
+                        etapa: etapa.to_string(),
+                    };
+                }
+            };
+            let resultado = akemi_atualizador::aplicar_com(
+                &akemi_atualizador::ClienteUreq,
+                akemi_atualizador::REPO_PADRAO,
+                env!("CARGO_PKG_VERSION"),
+                &destino,
+                &mut progresso,
+            );
+            if let Ok(mut estado) = slot.lock() {
+                *estado = match resultado {
+                    Ok(akemi_atualizador::ResultadoAplicacao::JaAtualizado(rel)) => EstadoAtualizacao::EmDia {
+                        versao: rel.versao_atual,
+                    },
+                    Ok(akemi_atualizador::ResultadoAplicacao::Atualizado { relatorio, .. }) => {
+                        EstadoAtualizacao::Reiniciar {
+                            versao: relatorio.versao_remota,
+                        }
+                    }
+                    Err(err) => EstadoAtualizacao::Falhou {
+                        motivo: err.to_string(),
+                    },
+                };
+            }
+        });
     }
 
     fn reload_from_project(&mut self) {
@@ -185,7 +274,12 @@ impl PainelApp {
                 self.spawn_sidecar_start(pending.path);
             }
         }
-        if self.recs_loading || matches!(*self.job.lock().unwrap(), JobStatus::Working { .. }) {
+        let atualizando = self
+            .atualizacao
+            .lock()
+            .map(|e| matches!(*e, EstadoAtualizacao::Checando | EstadoAtualizacao::Aplicando { .. }))
+            .unwrap_or(false);
+        if self.recs_loading || atualizando || matches!(*self.job.lock().unwrap(), JobStatus::Working { .. }) {
             ctx.request_repaint_after(Duration::from_millis(200));
         }
     }
@@ -1373,6 +1467,7 @@ impl PainelApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let dirty = self.any_dirty();
                 let errors = self.errors().len();
+                self.botoes_atualizacao(ui);
                 let save = ui.add_enabled(
                     dirty,
                     egui::Button::new(RichText::new("💾 Salvar").strong().color(Color32::WHITE)).fill(ACCENT),
@@ -1443,6 +1538,82 @@ impl PainelApp {
             );
         }
         ui.add_space(4.0);
+        self.faixa_atualizacao(ui);
+    }
+
+    fn botoes_atualizacao(&mut self, ui: &mut egui::Ui) {
+        let estado = self
+            .atualizacao
+            .lock()
+            .map(|e| e.clone())
+            .unwrap_or(EstadoAtualizacao::Ocioso);
+        match estado {
+            EstadoAtualizacao::Disponivel { .. } => {
+                if ui
+                    .button(RichText::new("Atualizar agora").strong().color(Color32::WHITE))
+                    .clicked()
+                {
+                    self.iniciar_aplicacao_atualizacao();
+                }
+            }
+            EstadoAtualizacao::Checando | EstadoAtualizacao::Aplicando { .. } => {
+                ui.add_enabled(false, egui::Button::new("Atualizando…"));
+            }
+            _ => {
+                if ui
+                    .small_button("Verificar atualizações")
+                    .on_hover_text("Consulta a última Release no GitHub")
+                    .clicked()
+                {
+                    self.iniciar_checagem_atualizacao();
+                }
+            }
+        }
+    }
+
+    fn faixa_atualizacao(&self, ui: &mut egui::Ui) {
+        let estado = self
+            .atualizacao
+            .lock()
+            .map(|e| e.clone())
+            .unwrap_or(EstadoAtualizacao::Ocioso);
+        match estado {
+            EstadoAtualizacao::Ocioso => {}
+            EstadoAtualizacao::Checando => {
+                ui.label(RichText::new("Procurando atualização no GitHub…").small().weak());
+            }
+            EstadoAtualizacao::EmDia { versao } => {
+                ui.label(RichText::new(format!("Painel em dia ({versao}).")).small().color(OK));
+            }
+            EstadoAtualizacao::Disponivel { versao } => {
+                ui.label(
+                    RichText::new(format!(
+                        "Nova versão {versao} disponível no GitHub Releases. Clique em Atualizar agora."
+                    ))
+                    .small()
+                    .color(WARN),
+                );
+            }
+            EstadoAtualizacao::Aplicando { etapa } => {
+                ui.label(RichText::new(etapa).small().color(ACCENT));
+            }
+            EstadoAtualizacao::Reiniciar { versao } => {
+                ui.label(
+                    RichText::new(format!(
+                        "Atualizei para {versao}. Feche e abra o painel de novo para usar a versão nova."
+                    ))
+                    .small()
+                    .color(OK),
+                );
+            }
+            EstadoAtualizacao::Falhou { motivo } => {
+                ui.label(
+                    RichText::new(format!("Não verifiquei a atualização: {motivo}"))
+                        .small()
+                        .color(ERROR),
+                );
+            }
+        }
     }
 }
 

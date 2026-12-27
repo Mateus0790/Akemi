@@ -1,0 +1,124 @@
+name: Release Rust
+
+# Compila o executável único `akemi` / `akemi.exe`, testa e, numa tag v*,
+# anexa os pacotes e o SHA256SUMS.txt na GitHub Release.
+on:
+  push:
+    paths:
+      - "rust-core/**"
+      - ".github/workflows/release-rust.yml"
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "rust-core/**"
+      - ".github/workflows/release-rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: akemi-rust-windows
+            pacote: akemi-windows-x86_64.zip
+            binario: akemi.exe
+          - os: ubuntu-latest
+            artifact: akemi-rust-linux
+            pacote: akemi-linux-x86_64.tar.gz
+            binario: akemi
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: cargo test
+        run: cargo test --manifest-path rust-core/Cargo.toml -p akemi -p akemi-atualizador -p akemi-painel
+
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml -p akemi -p akemi-atualizador -p akemi-painel --all-targets -- -D warnings
+
+      - name: cargo build --release
+        run: cargo build --manifest-path rust-core/Cargo.toml -p akemi --release
+
+      - name: Smoke test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $exe = "rust-core\target\release\akemi.exe"
+          & $exe versao
+          if ($LASTEXITCODE -ne 0) { throw "akemi versao falhou" }
+          & $exe status
+          if ($LASTEXITCODE -ne 0) { throw "akemi status falhou" }
+
+      - name: Smoke test (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x rust-core/target/release/akemi
+          rust-core/target/release/akemi versao
+          rust-core/target/release/akemi status
+
+      - name: Empacotar (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item rust-core\target\release\akemi.exe, README.md, LICENSE dist\
+          Compress-Archive -Path dist\akemi.exe, dist\README.md, dist\LICENSE -DestinationPath akemi-windows-x86_64.zip -Force
+          $hash = (Get-FileHash akemi-windows-x86_64.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  akemi-windows-x86_64.zip" | Set-Content -Encoding ascii SHA256SUMS.txt
+
+      - name: Empacotar (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p dist
+          cp rust-core/target/release/akemi README.md LICENSE dist/
+          chmod 755 dist/akemi
+          tar -C dist -czf akemi-linux-x86_64.tar.gz akemi README.md LICENSE
+          sha256sum akemi-linux-x86_64.tar.gz > SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            ${{ matrix.pacote }}
+            SHA256SUMS.txt
+          retention-days: 30
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: akemi-rust-windows
+          path: pacotes
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: akemi-rust-linux
+          path: pacotes
+
+      - name: SHA256SUMS.txt com os dois pacotes
+        run: |
+          cd pacotes
+          sha256sum akemi-windows-x86_64.zip akemi-linux-x86_64.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publicar na GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            pacotes/akemi-windows-x86_64.zip
+            pacotes/akemi-linux-x86_64.tar.gz
+            pacotes/SHA256SUMS.txt
