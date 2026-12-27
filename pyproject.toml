@@ -7,7 +7,8 @@ name = "akemi"
 version = "0.2.0"
 description = "Agente de IA autônomo para desktop Windows (estilo Jarvis)"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [{ name = "Mateus0790" }]
 dependencies = [

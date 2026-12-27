@@ -2,7 +2,7 @@
 name = "akemi-celular"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "App da Akemi para celular, em Rust: a mesma Akemi do PC, no Android"
 publish = false
 

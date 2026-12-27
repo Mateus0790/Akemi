@@ -2,7 +2,7 @@
 name = "akemi-contexto"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Orçamento e compactação determinística do contexto de conversa da Akemi"
 publish = false
 
