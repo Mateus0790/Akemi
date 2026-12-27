@@ -226,7 +226,10 @@ fn bloquear_leitura(caminho: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(caminho, fs::Permissions::from_mode(0o000)).is_ok()
+        if fs::set_permissions(caminho, fs::Permissions::from_mode(0o000)).is_err() {
+            return false;
+        }
+        fs::read_dir(caminho).is_err()
     }
     #[cfg(windows)]
     {

@@ -57,12 +57,14 @@ impl CarregadorSkills {
 
         let mut arquivos = Vec::new();
         let mut visitados = HashSet::new();
+        let mut pilha = HashSet::new();
         coletar_skills(
             &raiz_canonica,
             &raiz_canonica,
             &mut arquivos,
             &mut relatorio.erros,
             &mut visitados,
+            &mut pilha,
         );
         arquivos.sort();
 
@@ -137,6 +139,7 @@ fn coletar_skills(
     arquivos: &mut Vec<PathBuf>,
     erros: &mut Vec<ErroCargaSkill>,
     visitados: &mut HashSet<PathBuf>,
+    pilha: &mut HashSet<PathBuf>,
 ) {
     let atual_canon = match garantir_dentro(raiz, atual) {
         Ok(p) => p,
@@ -148,13 +151,17 @@ fn coletar_skills(
             return;
         }
     };
-    if !visitados.insert(atual_canon.clone()) {
+    if pilha.contains(&atual_canon) {
         erros.push(ErroCargaSkill {
             caminho: atual.display().to_string(),
-            motivo: "diretório já visitado (ciclo de symlink)".into(),
+            motivo: "ciclo de symlink".into(),
         });
         return;
     }
+    if !visitados.insert(atual_canon.clone()) {
+        return;
+    }
+    pilha.insert(atual_canon.clone());
 
     let entradas = match fs::read_dir(&atual_canon) {
         Ok(e) => e,
@@ -163,6 +170,7 @@ fn coletar_skills(
                 caminho: atual.display().to_string(),
                 motivo: format!("não foi possível ler o diretório: {e}"),
             });
+            pilha.remove(&atual_canon);
             return;
         }
     };
@@ -207,7 +215,7 @@ fn coletar_skills(
                         continue;
                     }
                     if alvo.is_dir() {
-                        coletar_skills(raiz, &alvo, arquivos, erros, visitados);
+                        coletar_skills(raiz, &alvo, arquivos, erros, visitados, pilha);
                     } else if e_skill_md(&alvo) {
                         arquivos.push(alvo);
                     }
@@ -220,11 +228,12 @@ fn coletar_skills(
             continue;
         }
         if meta.is_dir() {
-            coletar_skills(raiz, &filho, arquivos, erros, visitados);
+            coletar_skills(raiz, &filho, arquivos, erros, visitados, pilha);
         } else if e_skill_md(&filho) {
             arquivos.push(filho);
         }
     }
+    pilha.remove(&atual_canon);
 }
 
 fn e_skill_md(caminho: &Path) -> bool {
@@ -333,6 +342,21 @@ mod testes {
         assert_eq!(rel.skills.len(), 1);
         assert_eq!(rel.skills[0].nome, "ok");
         assert!(rel.erros.iter().any(|e| e.motivo.contains("ciclo")), "{:?}", rel.erros);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn alias_de_symlink_nao_e_ciclo() {
+        let dir = pasta_temp();
+        escrever(&dir, "a/SKILL.md", "---\nname: alfa\ndescription: original\n---\nA\n");
+        if criar_symlink_dir(&dir.join("a"), &dir.join("b")).is_err() {
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        let rel = CarregadorSkills::novo().carregar_diretorio(&dir);
+        assert_eq!(rel.skills.len(), 1);
+        assert_eq!(rel.skills[0].nome, "alfa");
+        assert!(rel.erros.iter().all(|e| !e.motivo.contains("ciclo")), "{:?}", rel.erros);
         let _ = fs::remove_dir_all(&dir);
     }
 
