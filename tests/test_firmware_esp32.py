@@ -4,9 +4,7 @@ from akemi.net import protocol as proto
 
 
 def test_corpo_esp32_anuncia_display_e_servo():
-    nome, sentidos = proto.body_info(
-        {"nome": "Akemi de mesa", "sentidos": ["voz", "microfone", "display", "servo"]}
-    )
+    nome, sentidos = proto.body_info({"nome": "Akemi de mesa", "sentidos": ["voz", "microfone", "display", "servo"]})
     assert nome == "Akemi de mesa"
     assert sentidos == ["voz", "microfone", "display", "servo"]
 
