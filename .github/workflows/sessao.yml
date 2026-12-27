@@ -1,0 +1,36 @@
+name: Sessão (Rust)
+
+# Testa o crate rust-core/akemi-sessao (motor de sessões orientadas a eventos).
+on:
+  push:
+    paths:
+      - "rust-core/akemi-sessao/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/sessao.yml"
+  pull_request:
+    paths:
+      - "rust-core/akemi-sessao/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/sessao.yml"
+  workflow_dispatch:
+
+jobs:
+  sessao:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: cargo test
+        run: cargo test --manifest-path rust-core/Cargo.toml -p akemi-sessao
+
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml -p akemi-sessao --all-targets -- -D warnings
