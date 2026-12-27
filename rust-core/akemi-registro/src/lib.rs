@@ -130,6 +130,8 @@ impl Registro {
         if !origem_aprovador.e_dono() {
             return Err(ErroRegistro::AprovadorNaoAutorizado);
         }
+        // A expiração precisa persistir mesmo quando a decisão falha.
+        self.com_tx(|tx| fila::expirar_vencidas(tx, agora))?;
         self.com_tx(|tx| fila::aprovar(tx, id, origem_aprovador, agora))
     }
 
@@ -148,6 +150,7 @@ impl Registro {
         if !origem_aprovador.e_dono() {
             return Err(ErroRegistro::AprovadorNaoAutorizado);
         }
+        self.com_tx(|tx| fila::expirar_vencidas(tx, agora))?;
         self.com_tx(|tx| fila::recusar(tx, id, origem_aprovador, motivo, agora))
     }
 

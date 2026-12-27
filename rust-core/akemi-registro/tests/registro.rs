@@ -329,4 +329,31 @@ fn aprovar_expirado_falha() {
         .unwrap();
     let erro = registro.aprovar(&item.id, Trust::Owner, t_mais(11)).unwrap_err();
     assert!(matches!(erro, ErroRegistro::ConfirmacaoExpirada(_)));
+
+    // A expiração precisa ficar gravada mesmo quando aprovar devolve erro.
+    assert!(registro.listar_pendentes(t_mais(11)).unwrap().is_empty());
+    let logs = registro
+        .listar(&FiltroRegistros {
+            decisao: Some(Decisao::Expirada),
+            ..FiltroRegistros::default()
+        })
+        .unwrap();
+    assert_eq!(logs.len(), 1);
+    assert_eq!(logs[0].acao, "abrir_programa");
+
+    let de_novo = registro.aprovar(&item.id, Trust::Owner, t_mais(12)).unwrap_err();
+    assert!(matches!(de_novo, ErroRegistro::ConfirmacaoExpirada(_)));
+}
+
+#[test]
+fn recusar_expirado_persiste_a_expiracao() {
+    let registro = Registro::em_memoria().unwrap();
+    let item = registro
+        .enfileirar(pedido("enviar_msg", Trust::Owner, t0(), t_mais(10)))
+        .unwrap();
+    let erro = registro
+        .recusar(&item.id, Trust::Owner, Some("tarde demais"), t_mais(11))
+        .unwrap_err();
+    assert!(matches!(erro, ErroRegistro::ConfirmacaoExpirada(_)));
+    assert!(registro.listar_pendentes(t_mais(11)).unwrap().is_empty());
 }

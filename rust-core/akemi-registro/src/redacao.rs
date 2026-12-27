@@ -53,11 +53,28 @@ fn redigir_valor(valor: &mut Value) {
             }
         }
         Value::Object(mapa) => {
-            for item in mapa.values_mut() {
-                redigir_valor(item);
+            let mut novo = serde_json::Map::new();
+            for (chave, mut item) in std::mem::take(mapa) {
+                redigir_valor(&mut item);
+                novo.insert(chave_unica(&novo, redigir_texto(&chave)), item);
             }
+            *mapa = novo;
         }
         _ => {}
+    }
+}
+
+fn chave_unica(mapa: &serde_json::Map<String, Value>, chave: String) -> String {
+    if !mapa.contains_key(&chave) {
+        return chave;
+    }
+    let mut n = 2;
+    loop {
+        let candidata = format!("{chave}_{n}");
+        if !mapa.contains_key(&candidata) {
+            return candidata;
+        }
+        n += 1;
     }
 }
 
@@ -103,6 +120,16 @@ mod tests {
         assert!(limpo.contains("[e-mail]"));
         assert!(limpo.contains("[cpf]"));
         assert!(limpo.contains("\"n\":1"));
+    }
+
+    #[test]
+    fn mascara_chaves_do_json() {
+        let json = r#"{"ana@example.com":"ok","sk-abcdefghijklmnopqrstuvwxyz":"x"}"#;
+        let limpo = redigir_json(json).unwrap();
+        assert!(!limpo.contains("ana@example.com"));
+        assert!(!limpo.contains("sk-abcdefghijklmnopqrstuvwxyz"));
+        assert!(limpo.contains("[e-mail]"));
+        assert!(limpo.contains("[chave]"));
     }
 
     #[test]
