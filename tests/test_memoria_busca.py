@@ -111,6 +111,26 @@ def test_facts_for_without_subject_is_the_newest():
     assert m.facts_for("", 3) == m.facts(3)
 
 
+def test_newest_facts_when_the_clock_does_not_advance(monkeypatch):
+    # No Windows o time.time() pode repetir o mesmo instante em gravações seguidas.
+    monkeypatch.setattr("akemi.storage.memory.time.time", lambda: 1_000.0)
+    m = Memory()
+    m.add_fact("o cachorro do Mateus se chama Thor")
+    for i in range(30):
+        m.add_fact(f"detalhe qualquer número {i}")
+    newest = m.facts(15)
+    assert newest[0] == "detalhe qualquer número 29"
+    assert "o cachorro do Mateus se chama Thor" not in newest
+    assert m.facts_for("", 3) == newest[:3]
+
+
+def test_recent_keeps_the_newest_when_timestamps_tie():
+    m = Memory()
+    for i in range(5):
+        m.add_episode("conversa", f"fala {i}", ts=1.0)
+    assert [r.text for r in m.recent(3)] == ["fala 2", "fala 3", "fala 4"]
+
+
 def test_old_database_gets_facts_searchable(tmp_path):
     path = tmp_path / "memory.sqlite3"
     db = sqlite3.connect(path)  # banco no formato antigo, sem facts_fts
