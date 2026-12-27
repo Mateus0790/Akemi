@@ -189,6 +189,74 @@ fn carrega_diretorio_de_skills_com_relatorio() {
 }
 
 #[test]
+fn diretorio_ilegivel_nao_impede_irmaos() {
+    let dir = pasta_temp("akemi-ferramentas-ilegivel");
+    escrever(&dir, "boa/SKILL.md", "---\nname: boa\ndescription: segue\n---\nok\n");
+    escrever(
+        &dir,
+        "depois/SKILL.md",
+        "---\nname: depois\ndescription: tambem segue\n---\nok\n",
+    );
+    let bloqueada = dir.join("aaa-bloqueada");
+    fs::create_dir_all(&bloqueada).unwrap();
+    escrever(
+        &bloqueada,
+        "SKILL.md",
+        "---\nname: oculta\ndescription: nao deve aparecer\n---\nnao\n",
+    );
+
+    let bloqueou = bloquear_leitura(&bloqueada);
+    let rel = CarregadorSkills::novo().carregar_diretorio(&dir);
+    if bloqueou {
+        let nomes: Vec<_> = rel.skills.iter().map(|s| s.nome.as_str()).collect();
+        assert!(nomes.contains(&"boa"), "{nomes:?} {:?}", rel.erros);
+        assert!(nomes.contains(&"depois"), "{nomes:?} {:?}", rel.erros);
+        assert!(!nomes.contains(&"oculta"), "{nomes:?}");
+        assert!(
+            rel.erros.iter().any(|e| e.caminho.contains("aaa-bloqueada")),
+            "{:?}",
+            rel.erros
+        );
+        liberar_leitura(&bloqueada);
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn bloquear_leitura(caminho: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if fs::set_permissions(caminho, fs::Permissions::from_mode(0o000)).is_err() {
+            return false;
+        }
+        fs::read_dir(caminho).is_err()
+    }
+    #[cfg(windows)]
+    {
+        let status = std::process::Command::new("icacls")
+            .arg(caminho)
+            .args(["/deny", "Everyone:(OI)(CI)(RX)"])
+            .status();
+        matches!(status, Ok(s) if s.success()) && fs::read_dir(caminho).is_err()
+    }
+}
+
+fn liberar_leitura(caminho: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(caminho, fs::Permissions::from_mode(0o755));
+    }
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("icacls")
+            .arg(caminho)
+            .args(["/remove:d", "Everyone"])
+            .status();
+    }
+}
+
+#[test]
 fn parse_arquivo_recusa_nome_com_traversal() {
     let dir = pasta_temp("akemi-ferramentas-trav");
     escrever(&dir, "SKILL.md", "---\nname: ../fora\ndescription: ruim\n---\nnao\n");

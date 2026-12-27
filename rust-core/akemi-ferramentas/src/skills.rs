@@ -1,6 +1,6 @@
 //! Carregador determinístico de skills Markdown (`SKILL.md`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -56,12 +56,16 @@ impl CarregadorSkills {
         }
 
         let mut arquivos = Vec::new();
-        if let Err(e) = coletar_skills(&raiz_canonica, &raiz_canonica, &mut arquivos, &mut relatorio.erros) {
-            relatorio.erros.push(ErroCargaSkill {
-                caminho: raiz.display().to_string(),
-                motivo: e.to_string(),
-            });
-        }
+        let mut visitados = HashSet::new();
+        let mut pilha = HashSet::new();
+        coletar_skills(
+            &raiz_canonica,
+            &raiz_canonica,
+            &mut arquivos,
+            &mut relatorio.erros,
+            &mut visitados,
+            &mut pilha,
+        );
         arquivos.sort();
 
         let mut por_nome: BTreeMap<String, Skill> = BTreeMap::new();
@@ -134,9 +138,42 @@ fn coletar_skills(
     atual: &Path,
     arquivos: &mut Vec<PathBuf>,
     erros: &mut Vec<ErroCargaSkill>,
-) -> Result<(), ErroFerramentas> {
-    garantir_dentro(raiz, atual)?;
-    let entradas = fs::read_dir(atual)?;
+    visitados: &mut HashSet<PathBuf>,
+    pilha: &mut HashSet<PathBuf>,
+) {
+    let atual_canon = match garantir_dentro(raiz, atual) {
+        Ok(p) => p,
+        Err(e) => {
+            erros.push(ErroCargaSkill {
+                caminho: atual.display().to_string(),
+                motivo: e.to_string(),
+            });
+            return;
+        }
+    };
+    if pilha.contains(&atual_canon) {
+        erros.push(ErroCargaSkill {
+            caminho: atual.display().to_string(),
+            motivo: "ciclo de symlink".into(),
+        });
+        return;
+    }
+    if !visitados.insert(atual_canon.clone()) {
+        return;
+    }
+    pilha.insert(atual_canon.clone());
+
+    let entradas = match fs::read_dir(&atual_canon) {
+        Ok(e) => e,
+        Err(e) => {
+            erros.push(ErroCargaSkill {
+                caminho: atual.display().to_string(),
+                motivo: format!("não foi possível ler o diretório: {e}"),
+            });
+            pilha.remove(&atual_canon);
+            return;
+        }
+    };
     let mut filhos: Vec<PathBuf> = Vec::new();
     for entrada in entradas {
         match entrada {
@@ -178,7 +215,7 @@ fn coletar_skills(
                         continue;
                     }
                     if alvo.is_dir() {
-                        coletar_skills(raiz, &alvo, arquivos, erros)?;
+                        coletar_skills(raiz, &alvo, arquivos, erros, visitados, pilha);
                     } else if e_skill_md(&alvo) {
                         arquivos.push(alvo);
                     }
@@ -191,12 +228,12 @@ fn coletar_skills(
             continue;
         }
         if meta.is_dir() {
-            coletar_skills(raiz, &filho, arquivos, erros)?;
+            coletar_skills(raiz, &filho, arquivos, erros, visitados, pilha);
         } else if e_skill_md(&filho) {
             arquivos.push(filho);
         }
     }
-    Ok(())
+    pilha.remove(&atual_canon);
 }
 
 fn e_skill_md(caminho: &Path) -> bool {
@@ -290,5 +327,47 @@ mod testes {
         let rel = CarregadorSkills::novo().carregar_diretorio("caminho/que/nao/existe/akemi-skills");
         assert!(rel.skills.is_empty());
         assert_eq!(rel.erros.len(), 1);
+    }
+
+    #[test]
+    fn ciclo_de_symlink_nao_estoura_e_segue() {
+        let dir = pasta_temp();
+        escrever(&dir, "ok/SKILL.md", "---\nname: ok\ndescription: valida\n---\ncorpo\n");
+        fs::create_dir_all(dir.join("sub")).unwrap();
+        if criar_symlink_dir(&dir, &dir.join("sub").join("back")).is_err() {
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        let rel = CarregadorSkills::novo().carregar_diretorio(&dir);
+        assert_eq!(rel.skills.len(), 1);
+        assert_eq!(rel.skills[0].nome, "ok");
+        assert!(rel.erros.iter().any(|e| e.motivo.contains("ciclo")), "{:?}", rel.erros);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn alias_de_symlink_nao_e_ciclo() {
+        let dir = pasta_temp();
+        escrever(&dir, "a/SKILL.md", "---\nname: alfa\ndescription: original\n---\nA\n");
+        if criar_symlink_dir(&dir.join("a"), &dir.join("b")).is_err() {
+            let _ = fs::remove_dir_all(&dir);
+            return;
+        }
+        let rel = CarregadorSkills::novo().carregar_diretorio(&dir);
+        assert_eq!(rel.skills.len(), 1);
+        assert_eq!(rel.skills[0].nome, "alfa");
+        assert!(rel.erros.iter().all(|e| !e.motivo.contains("ciclo")), "{:?}", rel.erros);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn criar_symlink_dir(alvo: &Path, link: &Path) -> std::io::Result<()> {
+        #[cfg(windows)]
+        {
+            std::os::windows::fs::symlink_dir(alvo, link)
+        }
+        #[cfg(not(windows))]
+        {
+            std::os::unix::fs::symlink(alvo, link)
+        }
     }
 }
