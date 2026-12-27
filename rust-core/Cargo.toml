@@ -1,10 +1,11 @@
 # Rust da Akemi: akemi-audio (núcleo de áudio opcional), akemi-painel (painel
-# desktop) e akemi-celular (app do Android). O akemi-audio vira um módulo Python via
-# PyO3/maturin; a Akemi usa o módulo se estiver instalado e cai no Python se
-# não estiver. Veja docs/RUST.md.
+# desktop), akemi-celular (app do Android) e akemi-registro (log de auditoria e
+# fila de confirmações). O akemi-audio vira um módulo Python via PyO3/maturin;
+# a Akemi usa o módulo se estiver instalado e cai no Python se não estiver.
+# Veja docs/RUST.md.
 [workspace]
 resolver = "2"
-members = ["akemi-audio", "akemi-painel", "akemi-celular"]
+members = ["akemi-audio", "akemi-painel", "akemi-celular", "akemi-registro"]
 
 [profile.release]
 lto = "thin"
