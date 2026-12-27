@@ -1,24 +1,29 @@
 [package]
 name = "akemi-painel"
-version = "0.1.0"
+version = "0.3.0"
 edition = "2021"
 license = "MIT"
 description = "Painel desktop da Akemi: configura modelos de IA, vozes, pastas, chaves, personalidade e MCP"
 publish = false
+
+[lib]
+name = "akemi_painel"
+path = "src/lib.rs"
 
 [[bin]]
 name = "akemi-painel"
 path = "src/main.rs"
 
 [dependencies]
+akemi-atualizador = { path = "../akemi-atualizador" }
 eframe = { version = "0.31", default-features = false, features = ["default_fonts", "glow", "x11", "wayland"] }
 serde_json = "1"
 serde_yaml = "0.9"
 ureq = { version = "2", features = ["json"] }
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
-zip = { version = "9", default-features = false, features = ["deflate"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
 
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 rfd = "0.15"

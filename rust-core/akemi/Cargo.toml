@@ -1,0 +1,23 @@
+[package]
+name = "akemi"
+version = "0.3.0"
+edition = "2021"
+license = "MIT"
+description = "Executável único da Akemi em Rust: painel, status, sessões, auditoria e auto-update"
+publish = false
+
+[[bin]]
+name = "akemi"
+path = "src/main.rs"
+
+[dependencies]
+akemi-atualizador = { path = "../akemi-atualizador" }
+akemi-contexto = { path = "../akemi-contexto" }
+akemi-ferramentas = { path = "../akemi-ferramentas" }
+akemi-painel = { path = "../akemi-painel" }
+akemi-registro = { path = "../akemi-registro" }
+akemi-sessao = { path = "../akemi-sessao" }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+tempfile = "3"

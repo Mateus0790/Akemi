@@ -65,6 +65,9 @@ A Akemi está em desenvolvimento ativo (versão `0.2.0`). Hoje ela já tem:
   [docs/CAPRI.md](docs/CAPRI.md).
 - **Painel de configuração** no navegador e painel desktop em Rust para ajustar
   funções sem depender só do `.env`.
+- **Executável único em Rust** (`akemi.exe` / `akemi`) com o painel, o estado
+  local e auto-atualização pelas GitHub Releases. Veja
+  [docs/AKEMI_RUST.md](docs/AKEMI_RUST.md).
 - **Chip de identidade**: exporta a identidade dela para levar a outro corpo
   ou guardar como backup.
 
@@ -250,6 +253,7 @@ sem parar o produto.
 - [Celular](docs/CELULAR.md) e [celular em Rust](docs/CELULAR_RUST.md)
 - [Secretária nos chats](docs/SECRETARIA.md)
 - [Painel](docs/PAINEL.md) e [painel em Rust](docs/PAINEL_RUST.md)
+- [Executável único em Rust](docs/AKEMI_RUST.md)
 - [Núcleo e áudio em Rust](docs/RUST.md)
 - [Independência e reserva local](docs/INDEPENDENCIA.md)
 

@@ -24,6 +24,11 @@ Ele acha a pasta da Akemi sozinho (procura `akemi/core/config.py` a partir de on
 você abriu e de onde o `.exe` está). Para apontar outra: `akemi-painel C:\Akemi`,
 ou troque no campo "Pasta da Akemi", no topo.
 
+O executável único `akemi` / `akemi.exe` também abre este painel (`akemi` ou
+`akemi painel`). No topo, **Verificar atualizações** consulta a última GitHub
+Release; se houver versão nova, **Atualizar agora** baixa o pacote, confere o
+SHA-256 e pede para reiniciar. Detalhes em [AKEMI_RUST.md](AKEMI_RUST.md).
+
 ## O que tem
 
 | Aba | O que dá para mudar |

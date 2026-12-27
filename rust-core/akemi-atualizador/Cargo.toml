@@ -1,0 +1,22 @@
+[package]
+name = "akemi-atualizador"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Auto-atualização da Akemi via GitHub Releases, com SHA-256 e troca segura do executável"
+publish = false
+
+[dependencies]
+semver = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+ureq = { version = "2", features = ["tls"] }
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+tar = "0.4"
+flate2 = "1"
+
+[dev-dependencies]
+tempfile = "3"
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
