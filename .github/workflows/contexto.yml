@@ -1,0 +1,36 @@
+name: Contexto (Rust)
+
+# Testa o crate rust-core/akemi-contexto (orçamento e compactação de contexto).
+on:
+  push:
+    paths:
+      - "rust-core/akemi-contexto/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/contexto.yml"
+  pull_request:
+    paths:
+      - "rust-core/akemi-contexto/**"
+      - "rust-core/Cargo.*"
+      - "rust-core/rustfmt.toml"
+      - ".github/workflows/contexto.yml"
+  workflow_dispatch:
+
+jobs:
+  contexto:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: cargo fmt
+        run: cargo fmt --manifest-path rust-core/Cargo.toml --all -- --check
+
+      - name: cargo test
+        run: cargo test --manifest-path rust-core/Cargo.toml -p akemi-contexto
+
+      - name: cargo clippy
+        run: cargo clippy --manifest-path rust-core/Cargo.toml -p akemi-contexto --all-targets -- -D warnings
