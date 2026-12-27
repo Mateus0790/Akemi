@@ -51,7 +51,10 @@ def _build_provider_raw(name: str, settings: "Settings") -> LLMProvider:
     if name == "ollama":
         return OpenAICompatibleProvider(settings.ollama_base_url, name="ollama", timeout=t)
     if name == "llamacpp":
-        return OpenAICompatibleProvider(settings.llamacpp_base_url, name="llamacpp", timeout=t)
+        url = settings.llamacpp_base_url
+        if settings.local_llm_managed:
+            url = f"http://127.0.0.1:{int(settings.local_llm_port)}/v1"
+        return OpenAICompatibleProvider(url, name="llamacpp", timeout=t)
     if name == "anthropic":
         return AnthropicProvider(settings.anthropic_api_key, timeout=t)
     if name == "echo":

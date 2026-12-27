@@ -11,8 +11,11 @@
 mod app;
 mod envfile;
 mod fetch;
+mod hardware;
+mod models;
 mod project;
 mod schema;
+mod sidecar;
 
 use std::path::PathBuf;
 

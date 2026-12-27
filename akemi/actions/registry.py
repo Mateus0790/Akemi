@@ -325,6 +325,35 @@ class ActionRegistry:
 YES_RE = re.compile(r"^\s*(sim|pode|manda|confirmo|isso|ok|beleza|bora|yes)\b", re.I)
 NO_RE = re.compile(r"^\s*(n[aã]o|cancela|para|deixa|esquece|no)\b", re.I)
 
+# Ações que abrem programa/site: o modelo pequeno às vezes inventa a tag.
+LAUNCH_ACTIONS = frozenset({"abrir_programa", "abrir_site", "pesquisar"})
+LAUNCH_INTENT_RE = re.compile(
+    r"\b("
+    r"abr[aei]|abrir|abra|abre|"
+    r"inici[ae]|iniciar|liga|ligar|"
+    r"roda|rode|rodar|executa|execute|executar|"
+    r"pesquis[ae]|pesquisa|pesquisar|busca|buscar|"
+    r"google|youtube|navegador|site"
+    r")\b",
+    re.I,
+)
+
+
+def owner_asked_launch(text: str) -> bool:
+    """O dono pediu para abrir/pesquisar algo? Sem isso a tag de abrir é ignorada."""
+    return bool(LAUNCH_INTENT_RE.search(text or ""))
+
+
+def filter_owner_action_calls(text: str, calls: list[ActionCall]) -> list[ActionCall]:
+    """Descarta abrir/pesquisar quando o pedido do dono não era isso (alucinação)."""
+    kept: list[ActionCall] = []
+    for call in calls:
+        if call.name in LAUNCH_ACTIONS and not owner_asked_launch(text):
+            logger.info("launch action ignored: owner did not ask", action=call.name, text=text[:80])
+            continue
+        kept.append(call)
+    return kept
+
 
 def parse_yes_no(text: str) -> bool | None:
     if YES_RE.search(text):

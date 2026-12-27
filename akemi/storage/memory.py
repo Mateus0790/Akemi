@@ -29,6 +29,8 @@ from pathlib import Path
 
 import numpy as np
 
+from akemi.safety.moderation import redact_for_storage
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS episodes (
     id INTEGER PRIMARY KEY,
@@ -172,7 +174,7 @@ class Memory:
                 self._db.commit()
 
     def add_episode(self, kind: str, text: str, ts: float | None = None) -> None:
-        text = text.strip()
+        text = redact_for_storage(text.strip())
         if not text:
             return
         with self._lock:
@@ -183,7 +185,7 @@ class Memory:
             self._db.commit()
 
     def add_fact(self, text: str) -> bool:
-        text = text.strip()
+        text = redact_for_storage(text.strip())
         if not text:
             return False
         with self._lock:
@@ -410,7 +412,8 @@ class Memory:
                 self._db.execute("BEGIN")
                 self._db.executemany("DELETE FROM episodes WHERE id = ?", [(i,) for i in ids])
                 self._db.execute(
-                    "INSERT INTO episodes(ts, kind, text) VALUES (?, ?, ?)", (ts, SUMMARY_KIND, summary[:2000])
+                    "INSERT INTO episodes(ts, kind, text) VALUES (?, ?, ?)",
+                    (ts, SUMMARY_KIND, redact_for_storage(summary)[:2000]),
                 )
                 self._db.commit()
             except Exception:

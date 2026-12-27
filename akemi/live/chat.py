@@ -71,7 +71,10 @@ class ChatBatcher:
             logger.info("chat message blocked", user=msg.user, reasons=verdict.reasons)
             return False
         msg.text = verdict.text
-        msg.flags = verdict.reasons
+        msg.flags = list(verdict.reasons)
+        if "injection_attempt" in msg.flags:
+            # Continua no lote para ela poder zoar, mas o texto já foi neutralizado.
+            logger.info("chat injection framed as untrusted data", user=msg.user)
         self._pending.append(msg)
         return True
 

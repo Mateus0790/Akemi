@@ -293,8 +293,10 @@ def register_desktop_actions(
     @registry.register(
         "abrir_programa",
         "abre qualquer programa ou jogo do Menu Iniciar pelo nome",
+        tier=Tier.CONFIRM,
         example=("abre o Spotify", '[[acao:abrir_programa {"nome": "Spotify"}]]'),
         params={"nome": "nome do programa, ex. Discord, Spotify, VS Code"},
+        confirm="Abro {nome}?",
     )
     async def abrir_programa(nome: str) -> str:
         site = site_url(nome)
@@ -314,8 +316,10 @@ def register_desktop_actions(
     @registry.register(
         "abrir_site",
         "abre um site no navegador",
+        tier=Tier.CONFIRM,
         example=("abre o WhatsApp Web", '[[acao:abrir_site {"url": "web.whatsapp.com"}]]'),
         params={"url": "endereço do site, ex. web.whatsapp.com"},
+        confirm="Abro {url}?",
     )
     def abrir_site(url: str) -> str:
         url = site_url(url) or url.strip()
@@ -347,8 +351,10 @@ def register_desktop_actions(
     @registry.register(
         "pesquisar",
         "pesquisa no Google ou no YouTube e abre no navegador",
+        tier=Tier.CONFIRM,
         example=("pesquisa lo-fi no YouTube", '[[acao:pesquisar {"termo": "lo-fi", "onde": "youtube"}]]'),
         params={"termo": "o que pesquisar", "onde": "google ou youtube (padrão google)"},
+        confirm="Pesquiso {termo}?",
     )
     def pesquisar(termo: str, onde: str = "google") -> str:
         termo = termo.strip()

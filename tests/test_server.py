@@ -310,7 +310,10 @@ async def test_pc_action_runs_on_the_body(pc_core, pc_body):
     body, pc, tts = pc_body
     assert pc_core.akemi.actions.get("abrir_programa") is not None
     await body.owner_say("abre o discord")
-    await until(lambda: tts.said == ["Abrindo Discord."])
+    await until(lambda: tts.said == ["Abro discord? Diz sim ou não."])
+    assert pc.launched == []
+    await body.owner_say("sim")
+    await until(lambda: tts.said[-1] == "Feito." or tts.said[-1] == "Abrindo Discord.")
     assert [a.name for a in pc.launched] == ["Discord"]
 
 
@@ -336,6 +339,8 @@ async def test_pc_info_is_read_on_the_body(pc_core, pc_body):
 @pytest.mark.asyncio
 async def test_pc_action_without_body(pc_core):
     pc_core.akemi.owner_say("abre o discord")
+    await until(lambda: any("Diz sim ou não" in s for s in pc_core.akemi.speaker.spoken))
+    pc_core.akemi.owner_say("sim")
     await until(lambda: any("PC não está conectado" in s for s in pc_core.akemi.speaker.spoken))
 
 

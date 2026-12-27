@@ -16,7 +16,12 @@ ao dono ([CAPRICORNIO.md](CAPRICORNIO.md#lealdade)).
 
 ## 1. Cérebro reserva (sem depender da nuvem)
 
-Instale o [Ollama](https://ollama.com) e baixe um modelo que fale português:
+O caminho mais simples é o **cérebro local da Akemi**: no painel Rust, aba
+Modelos de IA, ela olha a memória e a placa de vídeo do PC, sugere um modelo
+e baixa o motor (`llama-server`) sozinha. Não precisa instalar o Ollama.
+
+Se você já usa o [Ollama](https://ollama.com), continua valendo: baixe um
+modelo que fale português:
 
 ```powershell
 ollama pull qwen2.5:7b

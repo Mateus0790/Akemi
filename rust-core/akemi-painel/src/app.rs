@@ -8,8 +8,11 @@ use std::time::{Duration, Instant};
 use eframe::egui::{self, Color32, RichText};
 
 use crate::fetch::{self, Fetch};
+use crate::hardware::{self, HardwareInfo, Tier};
+use crate::models::{self, Recommendation};
 use crate::project::{parse_paths, Doc, DocKind, Project};
 use crate::schema::{self, Field, Kind, ModelSrc, Section, FIELDS, LOCAL_PROVIDERS};
+use crate::sidecar::{self, JobStatus, Sidecar};
 
 const ACCENT: Color32 = Color32::from_rgb(0xd6, 0x33, 0x7f);
 const WARN: Color32 = Color32::from_rgb(0xe0, 0x8a, 0x2a);
@@ -40,6 +43,28 @@ pub struct PainelApp {
     confirm_close: bool,
     allow_close: bool,
     folder_input: String,
+    hardware: HardwareInfo,
+    recs: Vec<Recommendation>,
+    recs_online: bool,
+    recs_loading: bool,
+    recs_slot: RecsSlot,
+    sidecar: Arc<Mutex<Sidecar>>,
+    job: Arc<Mutex<JobStatus>>,
+    selected_model: Option<String>,
+    pending_apply: Arc<Mutex<Option<PendingApply>>>,
+    job_generation: Arc<std::sync::atomic::AtomicU64>,
+}
+
+#[derive(Debug, Clone)]
+struct PendingApply {
+    generation: u64,
+    root: PathBuf,
+    path: PathBuf,
+}
+
+/// Só aplica o download se ainda estamos no projeto e na geração que o iniciou.
+fn download_belongs_here(pending: &PendingApply, generation: u64, root: &PathBuf) -> bool {
+    pending.generation == generation && pending.root == *root
 }
 
 impl PainelApp {
@@ -66,9 +91,23 @@ impl PainelApp {
             confirm_close: false,
             allow_close: false,
             folder_input: root.to_string_lossy().into_owned(),
+            hardware: hardware::detect(&root.join("data")),
+            recs: Vec::new(),
+            recs_online: false,
+            recs_loading: false,
+            recs_slot: Arc::new(Mutex::new(None)),
+            sidecar: Arc::new(Mutex::new(Sidecar::new(&root.join("data")))),
+            job: Arc::new(Mutex::new(JobStatus::Idle)),
+            selected_model: None,
+            pending_apply: Arc::new(Mutex::new(None)),
+            job_generation: Arc::new(std::sync::atomic::AtomicU64::new(1)),
             project,
         };
         app.reload_from_project();
+        let data = app.data_dir();
+        let port = configured_port(app.value("local_llm_port"));
+        app.sidecar = Arc::new(Mutex::new(Sidecar::with_port(&data, port)));
+        app.refresh_recommendations();
         app
     }
 
@@ -100,7 +139,82 @@ impl PainelApp {
         self.folder_input = root.to_string_lossy().into_owned();
         self.reload_from_project();
         self.fetches.lock().unwrap().clear();
+        let data = self.data_dir();
+        self.hardware = hardware::detect(&data);
+        self.job_generation.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        *self.pending_apply.lock().unwrap() = None;
+        *self.job.lock().unwrap() = JobStatus::Idle;
+        if let Ok(mut side) = self.sidecar.lock() {
+            side.stop();
+        }
+        let port = configured_port(self.value("local_llm_port"));
+        self.sidecar = Arc::new(Mutex::new(Sidecar::with_port(&data, port)));
+        self.refresh_recommendations();
         self.notify(format!("Abri {}", root.display()), OK);
+    }
+
+    fn data_dir(&self) -> PathBuf {
+        let raw = self.values.get("data_dir").map(String::as_str).unwrap_or("data");
+        self.project.resolve(raw)
+    }
+
+    fn refresh_recommendations(&mut self) {
+        self.recs_loading = true;
+        let hw = self.hardware.clone();
+        let slot = Arc::clone(&self.recs_slot);
+        std::thread::spawn(move || {
+            let (recs, online) = models::discover(&hw);
+            *slot.lock().unwrap() = Some((recs, online));
+        });
+    }
+
+    fn poll_local_jobs(&mut self, ctx: &egui::Context) {
+        if let Some((recs, online)) = self.recs_slot.lock().unwrap().take() {
+            self.recs = recs;
+            self.recs_online = online;
+            self.recs_loading = false;
+            if self.selected_model.is_none() {
+                self.selected_model = self.recs.iter().find(|r| r.recommended).map(|r| r.model.id.clone());
+            }
+        }
+        let pending = self.pending_apply.lock().unwrap().take();
+        if let Some(pending) = pending {
+            let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+            if download_belongs_here(&pending, generation, &self.project.root) {
+                self.apply_local_settings(&pending.path);
+                self.spawn_sidecar_start(pending.path);
+            }
+        }
+        if self.recs_loading || matches!(*self.job.lock().unwrap(), JobStatus::Working { .. }) {
+            ctx.request_repaint_after(Duration::from_millis(200));
+        }
+    }
+
+    fn spawn_sidecar_start(&mut self, path: PathBuf) {
+        let sidecar = Arc::clone(&self.sidecar);
+        let job = Arc::clone(&self.job);
+        let hw = self.hardware.clone();
+        let tier = hardware::classify(&hw);
+        let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+        let current = Arc::clone(&self.job_generation);
+        *job.lock().unwrap() = JobStatus::Working {
+            label: "ligando o cérebro local…".into(),
+            done: 0,
+            total: 0,
+        };
+        std::thread::spawn(move || {
+            let result = sidecar
+                .lock()
+                .map_err(|_| "não consegui falar com o motor local".to_string())
+                .and_then(|mut side| side.start(&path, &hw, tier));
+            if current.load(std::sync::atomic::Ordering::SeqCst) != generation {
+                return;
+            }
+            *job.lock().unwrap() = match result {
+                Ok(msg) => JobStatus::Ready(msg),
+                Err(err) => JobStatus::Failed(err),
+            };
+        });
     }
 
     fn value(&self, key: &str) -> &str {
@@ -348,6 +462,212 @@ impl PainelApp {
     fn fetch_state(&self, what: &str) -> Option<Fetch> {
         self.fetches.lock().unwrap().get(what).cloned()
     }
+
+    fn local_llm_panel(&mut self, ui: &mut egui::Ui) {
+        let tier = hardware::classify(&self.hardware);
+        ui.group(|ui| {
+            ui.label(RichText::new("Cérebro local da Akemi").strong().color(ACCENT));
+            ui.label(
+                RichText::new(
+                    "Ela pode pensar neste PC, sem instalar o Ollama. \
+                     Eu olho a memória, a placa de vídeo e o disco, e sugiro um modelo que caiba.",
+                )
+                .weak(),
+            );
+            ui.add_space(6.0);
+            ui.label(self.hardware.summary_pt());
+            ui.label(
+                RichText::new(format!("Neste PC: {}.", tier.label_pt())).color(if tier == Tier::CloudRecommended {
+                    WARN
+                } else {
+                    OK
+                }),
+            );
+            if tier == Tier::CloudRecommended {
+                ui.label(
+                    RichText::new(
+                        "Para conversa em tempo real, a NVIDIA NIM (nuvem) costuma ir melhor. \
+                         Ainda dá para testar um modelo bem pequeno aqui.",
+                    )
+                    .color(WARN),
+                );
+            }
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                if ui.button("Atualizar sugestões").clicked() {
+                    self.hardware = hardware::detect(&self.data_dir());
+                    self.refresh_recommendations();
+                }
+                if self.recs_loading {
+                    ui.spinner();
+                    ui.label(RichText::new("procurando modelos…").small());
+                } else if self.recs_online {
+                    ui.label(RichText::new("sugestões da internet + lista segura").small().weak());
+                } else {
+                    ui.label(
+                        RichText::new("sem internet agora: usei a lista que já vem com a Akemi")
+                            .small()
+                            .weak(),
+                    );
+                }
+            });
+            if self.recs.is_empty() && !self.recs_loading {
+                ui.label("Ainda não tenho sugestão. Clique em Atualizar sugestões.");
+            }
+            let mut pick = self.selected_model.clone();
+            for rec in &self.recs {
+                ui.horizontal(|ui| {
+                    let selected = pick.as_deref() == Some(rec.model.id.as_str());
+                    if ui.radio(selected, "").clicked() {
+                        pick = Some(rec.model.id.clone());
+                    }
+                    let title = if rec.recommended {
+                        format!("{}  ·  Recomendado para seu PC", rec.model.label)
+                    } else {
+                        rec.model.label.clone()
+                    };
+                    ui.label(RichText::new(title).strong());
+                    ui.label(RichText::new(&rec.reason_pt).small().weak());
+                });
+            }
+            if pick != self.selected_model {
+                self.selected_model = pick;
+            }
+            ui.add_space(6.0);
+            match self.job.lock().unwrap().clone() {
+                JobStatus::Working { label, done, total } => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(label);
+                    });
+                    if total > 0 {
+                        ui.add(egui::ProgressBar::new(done as f32 / total as f32).show_percentage());
+                    }
+                }
+                JobStatus::Ready(msg) => {
+                    ui.label(RichText::new(msg).color(OK));
+                }
+                JobStatus::Failed(err) => {
+                    ui.label(RichText::new(err).color(ERROR));
+                }
+                JobStatus::Idle => {}
+            }
+            ui.horizontal(|ui| {
+                let busy = matches!(*self.job.lock().unwrap(), JobStatus::Working { .. });
+                if ui
+                    .add_enabled(
+                        !busy && self.selected_model.is_some(),
+                        egui::Button::new("Baixar e usar neste PC"),
+                    )
+                    .clicked()
+                {
+                    self.start_local_setup();
+                }
+                if ui.button("Ligar agora").clicked() {
+                    self.start_local_server();
+                }
+                if ui.button("Desligar").clicked() {
+                    if let Ok(mut side) = self.sidecar.lock() {
+                        side.stop();
+                    }
+                    *self.job.lock().unwrap() = JobStatus::Ready("Cérebro local desligado.".into());
+                }
+            });
+            ui.label(
+                RichText::new(
+                    "O motor e o modelo ficam na pasta de dados da Akemi. \
+                     Ollama e NVIDIA NIM continuam disponíveis se você já usa.",
+                )
+                .small()
+                .weak(),
+            );
+        });
+    }
+
+    fn selected_catalog_model(&self) -> Option<models::CatalogModel> {
+        let id = self.selected_model.as_deref()?;
+        self.recs
+            .iter()
+            .find(|r| r.model.id == id)
+            .map(|r| r.model.clone())
+            .or_else(|| models::fallback_catalog().into_iter().find(|m| m.id == id))
+    }
+
+    fn apply_local_settings(&mut self, model_path: &std::path::Path) {
+        let port = self.sidecar.lock().map(|s| s.port).unwrap_or(sidecar::DEFAULT_PORT);
+        let layers = sidecar::gpu_layers_for(hardware::classify(&self.hardware));
+        self.values.insert("local_llm_managed", "true".into());
+        self.values
+            .insert("local_llm_model", model_path.to_string_lossy().replace('\\', "/"));
+        self.values.insert("local_llm_gpu_layers", layers.to_string());
+        self.values.insert("local_llm_port", port.to_string());
+        self.values.insert("brain_provider", "llamacpp".into());
+        self.values.insert("fast_model", sidecar::LOCAL_ALIAS.into());
+        self.values.insert("deep_model", sidecar::LOCAL_ALIAS.into());
+        self.values
+            .insert("llamacpp_base_url", format!("http://127.0.0.1:{port}/v1"));
+        self.notify("Pronto: salve para a Akemi usar o cérebro local.", OK);
+    }
+
+    fn start_local_setup(&mut self) {
+        let Some(model) = self.selected_catalog_model() else {
+            self.notify("Escolha um modelo primeiro.", WARN);
+            return;
+        };
+        let data = self.data_dir();
+        let paths = sidecar::SidecarPaths::from_data_dir(&data);
+        let nvidia = self
+            .hardware
+            .gpu_name
+            .as_deref()
+            .map(|n| n.to_lowercase().contains("nvidia"))
+            .unwrap_or(false);
+        let job = Arc::clone(&self.job);
+        let pending = Arc::clone(&self.pending_apply);
+        let generation = self.job_generation.load(std::sync::atomic::Ordering::SeqCst);
+        let current = Arc::clone(&self.job_generation);
+        let root = self.project.root.clone();
+        std::thread::spawn(move || {
+            *job.lock().unwrap() = JobStatus::Working {
+                label: "preparando o cérebro local…".into(),
+                done: 0,
+                total: 0,
+            };
+            let result = (|| {
+                sidecar::download_server(&paths, nvidia, &job)?;
+                sidecar::download_model(&paths, &model, &job)
+            })();
+            if current.load(std::sync::atomic::Ordering::SeqCst) != generation {
+                return;
+            }
+            match result {
+                Ok(path) => {
+                    *pending.lock().unwrap() = Some(PendingApply { generation, root, path });
+                    *job.lock().unwrap() = JobStatus::Ready("download pronto, ligando…".into());
+                }
+                Err(err) => *job.lock().unwrap() = JobStatus::Failed(err),
+            }
+        });
+    }
+
+    fn start_local_server(&mut self) {
+        let model = self.value("local_llm_model").to_string();
+        let path = if model.is_empty() {
+            self.selected_catalog_model()
+                .and_then(|m| self.sidecar.lock().ok().map(|s| s.paths.model_path(&m)))
+        } else {
+            Some(self.project.resolve(&model))
+        };
+        let Some(path) = path else {
+            self.notify("Baixe um modelo primeiro.", WARN);
+            return;
+        };
+        self.spawn_sidecar_start(path);
+    }
+}
+
+fn configured_port(raw: &str) -> u16 {
+    raw.trim().parse().unwrap_or(sidecar::DEFAULT_PORT)
 }
 
 // ================================================================ widgets
@@ -399,6 +719,7 @@ fn pick_file(_: &std::path::Path) -> Option<PathBuf> {
 }
 
 const HAS_PICKER: bool = cfg!(any(windows, target_os = "macos"));
+type RecsSlot = Arc<Mutex<Option<(Vec<Recommendation>, bool)>>>;
 
 impl PainelApp {
     /// Uma linha de configuração: nome e explicação à esquerda, o controle à direita.
@@ -822,6 +1143,10 @@ impl PainelApp {
             self.summary(ui);
             ui.add_space(12.0);
         }
+        if section == Section::Cerebro {
+            self.local_llm_panel(ui);
+            ui.add_space(16.0);
+        }
 
         let main: Vec<&'static Field> = FIELDS.iter().filter(|f| f.section == section && !f.advanced).collect();
         let advanced: Vec<&'static Field> = FIELDS.iter().filter(|f| f.section == section && f.advanced).collect();
@@ -1126,6 +1451,7 @@ impl eframe::App for PainelApp {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::S)) && self.any_dirty() {
             self.save();
         }
+        self.poll_local_jobs(ctx);
 
         if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.any_dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -1203,5 +1529,28 @@ impl eframe::App for PainelApp {
                 ctx.request_repaint_after(Duration::from_millis(250));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn configured_port_reads_setting() {
+        assert_eq!(configured_port("8099"), 8099);
+        assert_eq!(configured_port(""), sidecar::DEFAULT_PORT);
+    }
+
+    #[test]
+    fn download_is_ignored_after_project_switch() {
+        let pending = PendingApply {
+            generation: 1,
+            root: PathBuf::from("C:/AkemiA"),
+            path: PathBuf::from("C:/AkemiA/data/llm/models/m.gguf"),
+        };
+        assert!(download_belongs_here(&pending, 1, &PathBuf::from("C:/AkemiA")));
+        assert!(!download_belongs_here(&pending, 2, &PathBuf::from("C:/AkemiA")));
+        assert!(!download_belongs_here(&pending, 1, &PathBuf::from("C:/AkemiB")));
     }
 }
