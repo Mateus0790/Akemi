@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     openai_base_url: str = "https://api.openai.com/v1"
     ollama_base_url: str = "http://localhost:11434/v1"
     llamacpp_base_url: str = "http://localhost:8080/v1"
+    # Cérebro local gerenciado: a Akemi liga o llama-server sozinha (sem Ollama).
+    # O painel Rust baixa o motor e o .gguf para data/llm. Desligado = usa o
+    # llama.cpp/Ollama/NIM que você já tiver, como antes.
+    local_llm_managed: bool = False
+    local_llm_model: str = ""  # caminho do .gguf; vazio = o primeiro em data/llm/models
+    local_llm_port: int = Field(default=8080, ge=1, le=65535)
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-haiku-4-5"
 

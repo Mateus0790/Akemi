@@ -21,6 +21,7 @@ from akemi.brain.consolidation import ConsolidationReport, consolidate
 from akemi.brain.mind import Mind, Models
 from akemi.brain.persona import Persona
 from akemi.brain.cost import MeteredProvider, tracker_for
+from akemi.brain.local_llm import LocalLlamaServer, uses_managed_llamacpp
 from akemi.brain.providers import FallbackProvider, LLMProvider, build_brains
 from akemi.brain.providers.base import Message
 from akemi.brain.self_improve import Evolution, Proposal
@@ -233,6 +234,12 @@ class Akemi:
         self.moderator = Moderator.from_file(data / "blocklist.txt")
 
         self.cost = tracker_for(settings, persist=persist)
+        self.local_llm = LocalLlamaServer()
+        if uses_managed_llamacpp(settings):
+            # Precisa estar no ar antes do primeiro pedido; se faltar arquivo,
+            # o provedor llamacpp falha como qualquer servidor local fora do ar.
+            self.local_llm.start(settings, wait_s=8.0)
+            settings.llamacpp_base_url = f"http://127.0.0.1:{int(settings.local_llm_port)}/v1"
         if fast is None:
             fast, built_deep = build_brains(settings, on_switch=self._brain_switched("cerebro"), tracker=self.cost)
             if built_deep is not fast and isinstance(built_deep, FallbackProvider):
@@ -1388,4 +1395,5 @@ class Akemi:
             self.state.save(self.state_path)
         for p in {id(self.models.fast): self.models.fast, id(self.models.deep): self.models.deep}.values():
             await p.aclose()
+        self.local_llm.stop()
         self.memory.close()

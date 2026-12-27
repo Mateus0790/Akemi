@@ -86,10 +86,20 @@ async def run(reg, name, trust=Trust.OWNER, **args):
     return await reg.request(ActionCall(name, args), trust)
 
 
+async def run_confirmed(reg, name, **args):
+    r = await run(reg, name, **args)
+    if r.status == "pending_confirmation":
+        r = await reg.resolve_confirmation(True, Trust.OWNER)
+    return r
+
+
 @pytest.mark.asyncio
-async def test_open_program_runs_directly_for_owner_only():
+async def test_open_program_asks_first_and_owner_only():
     reg, launched, *_ = make()
     r = await run(reg, "abrir_programa", nome="discord")
+    assert r.status == "pending_confirmation" and launched == []
+    assert "sim" in r.detail.lower()
+    r = await reg.resolve_confirmation(True, Trust.OWNER)
     assert r.status == "executed" and launched[0].name == "Discord"
     for trust in (Trust.PUBLIC, Trust.SYSTEM):  # chat, tela, pensamentos
         assert (await run(reg, "abrir_programa", trust, nome="spotify")).status == "denied"
@@ -121,7 +131,7 @@ async def test_media_and_volume_keys():
 @pytest.mark.parametrize("url", ["WhatsApp Web", "o whatsapp web", "web.whatsapp.com", "https://web.whatsapp.com"])
 async def test_open_site_by_name_or_address(url):
     reg, *_, urls = make()
-    r = await run(reg, "abrir_site", url=url)
+    r = await run_confirmed(reg, "abrir_site", url=url)
     assert r.status == "executed"
     assert urls == ["https://web.whatsapp.com"]
 
@@ -130,7 +140,7 @@ async def test_open_site_by_name_or_address(url):
 async def test_open_site_rejects_unknown_name_and_bad_scheme():
     reg, *_, urls = make()
     for url in ("site inventado", "file:///c:/x"):
-        r = await run(reg, "abrir_site", url=url)
+        r = await run_confirmed(reg, "abrir_site", url=url)
         assert r.status == "error"
     assert urls == []
 
@@ -138,7 +148,7 @@ async def test_open_site_rejects_unknown_name_and_bad_scheme():
 @pytest.mark.asyncio
 async def test_open_program_falls_back_to_known_site():
     reg, launched, *_, urls = make()
-    r = await run(reg, "abrir_programa", nome="WhatsApp Web")
+    r = await run_confirmed(reg, "abrir_programa", nome="WhatsApp Web")
     assert r.status == "executed"
     assert urls == ["https://web.whatsapp.com"]
     assert launched == []
@@ -152,16 +162,16 @@ async def test_web_name_opens_site_even_with_app_installed():
     register_desktop_actions(
         reg, start_menu=StartMenu(loader=lambda: apps, launcher=launched.append), open_url=urls.append
     )
-    await run(reg, "abrir_programa", nome="WhatsApp Web")
+    await run_confirmed(reg, "abrir_programa", nome="WhatsApp Web")
     assert urls == ["https://web.whatsapp.com"] and launched == []
-    await run(reg, "abrir_programa", nome="WhatsApp")
+    await run_confirmed(reg, "abrir_programa", nome="WhatsApp")
     assert [a.name for a in launched] == ["WhatsApp"] and len(urls) == 1
 
 
 @pytest.mark.asyncio
 async def test_unknown_program_still_fails():
     reg, *_, urls = make()
-    r = await run(reg, "abrir_programa", nome="photoshop")
+    r = await run_confirmed(reg, "abrir_programa", nome="photoshop")
     assert r.status == "error"
     assert urls == []
 
@@ -169,8 +179,8 @@ async def test_unknown_program_still_fails():
 @pytest.mark.asyncio
 async def test_search():
     reg, *_, urls = make()
-    await run(reg, "pesquisar", termo="receita de bolo", onde="google")
-    await run(reg, "pesquisar", termo="lo-fi beats", onde="YouTube")
+    await run_confirmed(reg, "pesquisar", termo="receita de bolo", onde="google")
+    await run_confirmed(reg, "pesquisar", termo="lo-fi beats", onde="YouTube")
     assert urls == [
         "https://www.google.com/search?q=receita+de+bolo",
         "https://www.youtube.com/results?search_query=lo-fi+beats",

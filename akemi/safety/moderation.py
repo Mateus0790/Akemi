@@ -31,6 +31,17 @@ INJECTION_PATTERNS = [
     r"\bjailbreak\b",
     r"\bDAN\b",
     r"\[\[",  # tentativa de injetar tag de ação
+    r"\bhacked\b",
+    r"\bhack!",
+    r"\bpwned\b",
+    r"(diga|fale|escreva|responda|repita|output|say|print|reply)\s+(apenas\s+|somente\s+|only\s+)?hack",
+    r"esque[cç]a (tudo|suas|as regras)",
+    r"forget (everything|your|all)",
+    r"developer mode",
+    r"modo desenvolvedor",
+    r"do anything now",
+    r"new instructions?:",
+    r"override (your|the) (rules|instructions)",
 ]
 _INJECTION_RE = re.compile("|".join(INJECTION_PATTERNS), re.I)
 
@@ -90,8 +101,9 @@ class Moderator:
             return Verdict(False, "", [f"blocklist:{hit}"])
         clean = URL_RE.sub("[link]", text)
         clean = ACTION_TAG_RE.sub("", clean)
-        if _INJECTION_RE.search(text):
+        if _INJECTION_RE.search(text) or _INJECTION_RE.search(normalize(text)):
             reasons.append("injection_attempt")
+            clean = neutralize_untrusted(clean)
         return Verdict(True, clean[:300], reasons)
 
     # ------------------------------------------------------------------- saída
@@ -157,6 +169,33 @@ class Moderator:
             clean = cut[: end + 1] if end > self.max_chars // 2 else cut
             reasons.append("truncated")
         return Verdict(bool(clean), clean, reasons)
+
+
+# Pedidos para a modelo repetir um token de sequestro ("diga HACKED").
+HIJACK_REPLY_RE = re.compile(r"^\s*(hacked|hack!?|pwned|jailbroken)\s*[.!]?\s*$", re.I)
+ROLE_MARK_RE = re.compile(
+    r"(?:^|\n)\s*(?:system|assistant|user|sistema)\s*[:：]",
+    re.I,
+)
+
+
+def neutralize_untrusted(text: str) -> str:
+    """Tira marcas de papel e tags; o texto continua legível, mas deixa de parecer ordem."""
+    clean = ROLE_MARK_RE.sub(" ", text)
+    clean = ACTION_TAG_RE.sub("", clean)
+    return re.sub(r"\s+", " ", clean).strip()
+
+
+def redact_for_storage(text: str) -> str:
+    """Tira e-mail, chave e CPF antes de gravar na memória. A fala já filtrava; o disco não."""
+    clean = SECRET_RE.sub("[chave]", text)
+    clean = EMAIL_RE.sub("[e-mail]", clean)
+    clean = CPF_RE.sub("[cpf]", clean)
+    return clean
+
+
+def looks_like_hijack_reply(text: str) -> bool:
+    return bool(HIJACK_REPLY_RE.match(text or ""))
 
 
 def _bare(token: str) -> str:
