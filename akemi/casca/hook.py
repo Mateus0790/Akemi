@@ -31,10 +31,27 @@ TOKEN_HEADER = "X-Akemi-Token"
 # Só estes campos vão para a Akemi. Conteúdo de arquivo editado e a saída das
 # ferramentas nunca vão; do que foi editado, só o tamanho.
 KEEP = (
-    "hook_event_name", "session_id", "cwd", "session_title", "permission_mode", "tool_name",
-    "tool_input", "tool_use_id", "duration_ms", "error", "is_interrupt", "prompt", "message",
-    "title", "notification_type", "last_assistant_message", "agent_id", "agent_type", "source",
-    "reason", "trigger",
+    "hook_event_name",
+    "session_id",
+    "cwd",
+    "session_title",
+    "permission_mode",
+    "tool_name",
+    "tool_input",
+    "tool_use_id",
+    "duration_ms",
+    "error",
+    "is_interrupt",
+    "prompt",
+    "message",
+    "title",
+    "notification_type",
+    "last_assistant_message",
+    "agent_id",
+    "agent_type",
+    "source",
+    "reason",
+    "trigger",
 )
 CONTENT_KEYS = ("content", "old_string", "new_string", "new_source", "edits", "file_text")
 _MISSING = object()

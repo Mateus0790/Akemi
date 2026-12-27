@@ -22,11 +22,15 @@ from .games import GAMES, Game, Turn, plain
 
 AGAIN_WINDOW_S = 120.0
 START_RE = re.compile(r"\b(jog\w*|bora|vamos|quero|partida|brincar|desafio|desafi\w+)\b")
-QUIT_RE = re.compile(r"^(?:(?:para|pare|parar|sai|sair|fecha|fechar|encerra|encerrar|termina|terminar|acaba|acabar)"
-                     r"(?: (?:o|do|de|com o|esse))? ?(?:jogo|partida|jogar)?|desisto|chega|cansei|nao quero mais"
-                     r"(?: jogar)?)$")
-AGAIN_RE = re.compile(r"^(?:(?:de novo|outra|outra vez|mais uma|revanche|bora|vamos|quero|sim|pode|joga)"
-                      r"(?: (?:de novo|outra|mais uma|partida|vez|ai))*)$")
+QUIT_RE = re.compile(
+    r"^(?:(?:para|pare|parar|sai|sair|fecha|fechar|encerra|encerrar|termina|terminar|acaba|acabar)"
+    r"(?: (?:o|do|de|com o|esse))? ?(?:jogo|partida|jogar)?|desisto|chega|cansei|nao quero mais"
+    r"(?: jogar)?)$"
+)
+AGAIN_RE = re.compile(
+    r"^(?:(?:de novo|outra|outra vez|mais uma|revanche|bora|vamos|quero|sim|pode|joga)"
+    r"(?: (?:de novo|outra|mais uma|partida|vez|ai))*)$"
+)
 GAME_WORDS = (
     ("velha", re.compile(r"\b(jogo da velha|velha|tic tac toe)\b")),
     ("forca", re.compile(r"\bforca\b")),
@@ -118,8 +122,11 @@ class Arcade:
             if turn is None:
                 return None  # não era jogada: conversa normal (o jogo continua aberto)
             reply = self._show(turn)
-            if turn.over and (line := self._scoreline(self.last)) and self.score[self.last]["dono"] + \
-                    self.score[self.last]["akemi"] > 1:
+            if (
+                turn.over
+                and (line := self._scoreline(self.last))
+                and self.score[self.last]["dono"] + self.score[self.last]["akemi"] > 1
+            ):
                 reply = f"{reply} {line}"
             return ShortcutReply(reply, remember=False)
         if self.last and self.clock() - self.over_at < AGAIN_WINDOW_S and AGAIN_RE.match(said):
@@ -133,13 +140,16 @@ class Arcade:
         if self.game is None:
             return ""
         status = self.game.status()
-        return (f"Você está jogando {self.game.title} com o dono, por voz. As jogadas dele vão direto para "
-                f"o jogo; se ele falar de outra coisa, converse normalmente.{f' Situação: {status}.' if status else ''}")
+        return (
+            f"Você está jogando {self.game.title} com o dono, por voz. As jogadas dele vão direto para "
+            f"o jogo; se ele falar de outra coisa, converse normalmente.{f' Situação: {status}.' if status else ''}"
+        )
 
 
 def register_game_actions(registry: ActionRegistry, arcade: Arcade) -> None:
     @registry.register(
-        "jogar", "começa um minijogo com o dono por voz: velha (jogo da velha), forca, pedra "
+        "jogar",
+        "começa um minijogo com o dono por voz: velha (jogo da velha), forca, pedra "
         "(pedra-papel-tesoura) ou adivinhacao (número de 1 a 100)",
         params={"jogo": "velha | forca | pedra | adivinhacao"},
         example=("tô entediado, vamos jogar alguma coisa?", '[[acao:jogar {"jogo": "forca"}]]'),

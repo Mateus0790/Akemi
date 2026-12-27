@@ -23,12 +23,31 @@ from pathlib import Path
 from typing import Any
 
 CLAUDE_EVENTS = (
-    "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-    "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop", "PreCompact", "SessionEnd",
+    "SessionStart",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PostToolUse",
+    "PostToolUseFailure",
+    "Notification",
+    "Stop",
+    "StopFailure",
+    "SubagentStart",
+    "SubagentStop",
+    "PreCompact",
+    "SessionEnd",
 )
 CODEX_EVENTS = (
-    "SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop",
-    "SessionEnd", "Interrupt", "PreCompact", "SubagentStart", "SubagentStop",
+    "SessionStart",
+    "UserPromptSubmit",
+    "PreToolUse",
+    "PermissionRequest",
+    "PostToolUse",
+    "Stop",
+    "SessionEnd",
+    "Interrupt",
+    "PreCompact",
+    "SubagentStart",
+    "SubagentStop",
 )
 EVENTS = {"claude": CLAUDE_EVENTS, "codex": CODEX_EVENTS}
 MODES = {"claude": ("claude",), "codex": ("codex",), "ambos": ("claude", "codex"), "desligar": ()}

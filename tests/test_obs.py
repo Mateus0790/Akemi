@@ -58,8 +58,14 @@ class FakeOBS:
             status = {"result": ok, "code": 100 if ok else 501}
             if comment:
                 status["comment"] = comment
-            await ws.send(json.dumps({"op": 7, "d": {"requestType": kind, "requestId": rid,
-                                                     "requestStatus": status, "responseData": data}}))
+            await ws.send(
+                json.dumps(
+                    {
+                        "op": 7,
+                        "d": {"requestType": kind, "requestId": rid, "requestStatus": status, "responseData": data},
+                    }
+                )
+            )
 
 
 async def serve(fake: FakeOBS):
@@ -77,13 +83,16 @@ def test_auth_string_matches_the_spec():
     assert auth_string("supersecretpassword", "salt", "challenge") == expected
 
 
-@pytest.mark.parametrize("text", ["clipa isso", "Akemi, clipa isso!", "clipa", "salva esse clipe",
-                                  "faz um clipe", "corta essa", "clipa aí"])
+@pytest.mark.parametrize(
+    "text", ["clipa isso", "Akemi, clipa isso!", "clipa", "salva esse clipe", "faz um clipe", "corta essa", "clipa aí"]
+)
 def test_clip_phrases(text):
     assert CLIP_RE.match(text)
 
 
-@pytest.mark.parametrize("text", ["clipa o vídeo do youtube que eu te mandei ontem", "eclipse", "o clipe novo da banda"])
+@pytest.mark.parametrize(
+    "text", ["clipa o vídeo do youtube que eu te mandei ontem", "eclipse", "o clipe novo da banda"]
+)
 def test_not_clip_phrases(text):
     assert not CLIP_RE.match(text)
 
@@ -190,7 +199,8 @@ async def test_only_the_owner_clips():
         r = await reg.request(ActionCall("clipar", {}), Trust.OWNER)
         assert r.status == "executed" and r.value.startswith("Clipei!")
         assert (await clipper.shortcut("Akemi, clipa isso!", Event("owner.message", trust=Trust.OWNER))).startswith(
-            "Clipei!")
+            "Clipei!"
+        )
         assert fake.saved == 2
     finally:
         server.close()

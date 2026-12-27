@@ -142,7 +142,9 @@ def caption_for(tool: str, data: dict[str, Any]) -> str:
 
 @dataclass
 class Reaction:
-    kind: str  # prompt | caption | failure | approval | input | done | error | agent_start | agent_stop | compact | interrupt | hi | bye
+    # prompt | caption | failure | approval | input | done | error
+    # agent_start | agent_stop | compact | interrupt | hi | bye
+    kind: str
     line: str
     source: str
     session: str
@@ -192,8 +194,10 @@ class Day:
 
     def describe(self) -> str:
         parts = [
-            (self.pedidos, "pedido", "pedidos"), (self.tarefas, "tarefa terminada", "tarefas terminadas"),
-            (self.arquivos, "arquivo editado", "arquivos editados"), (self.erros, "erro", "erros"),
+            (self.pedidos, "pedido", "pedidos"),
+            (self.tarefas, "tarefa terminada", "tarefas terminadas"),
+            (self.arquivos, "arquivo editado", "arquivos editados"),
+            (self.erros, "erro", "erros"),
             (self.aprovacoes, "aprovação pedida", "aprovações pedidas"),
         ]
         said = [f"{n} {one if n == 1 else many}" for n, one, many in parts if n]
@@ -443,8 +447,13 @@ class CascaWatch:
             "voz": self.voice,
             "hoje": self.today.__dict__.copy(),
             "sessoes": [
-                {"assistente": s.who, "projeto": s.project, "trabalhando": s.working,
-                 "esperando": s.waiting, "ultima": s.last}
+                {
+                    "assistente": s.who,
+                    "projeto": s.project,
+                    "trabalhando": s.working,
+                    "esperando": s.waiting,
+                    "ultima": s.last,
+                }
                 for s in self.sessions.values()
             ],
         }

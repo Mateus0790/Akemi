@@ -37,13 +37,18 @@ USER_AGENT = "DiscordBot (https://github.com/Mateus0790/Akemi, 0.2)"
 GUILDS, GUILD_PRESENCES, GUILD_MESSAGES = 1 << 0, 1 << 8, 1 << 9
 DIRECT_MESSAGES, MESSAGE_CONTENT = 1 << 12, 1 << 15
 # Fechou com um destes: tentar de novo não resolve (token errado, intent não liberado).
-FATAL = {4004: "token recusado (confira o DISCORD_BOT_TOKEN)",
-         4013: "intents inválidos",
-         4014: "intents não liberados: ligue MESSAGE CONTENT (e PRESENCE, com DISCORD_PRESENCA) no "
-               "Developer Portal, em Bot → Privileged Gateway Intents"}
+FATAL = {
+    4004: "token recusado (confira o DISCORD_BOT_TOKEN)",
+    4013: "intents inválidos",
+    4014: "intents não liberados: ligue MESSAGE CONTENT (e PRESENCE, com DISCORD_PRESENCA) no "
+    "Developer Portal, em Bot → Privileged Gateway Intents",
+}
 MENTION_RE = re.compile(r"<@!?(\d+)>")
-OTHER_TAGS = ((re.compile(r"<#\d+>"), "#canal"), (re.compile(r"<@&\d+>"), "@cargo"),
-              (re.compile(r"<a?:(\w+):\d+>"), r":\1:"))
+OTHER_TAGS = (
+    (re.compile(r"<#\d+>"), "#canal"),
+    (re.compile(r"<@&\d+>"), "@cargo"),
+    (re.compile(r"<a?:(\w+):\d+>"), r":\1:"),
+)
 
 
 def display_name(user: dict, member: dict | None = None) -> str:
@@ -139,8 +144,11 @@ class DiscordChats:
         if reply_to:
             body["message_reference"] = {"message_id": reply_to, "fail_if_not_exists": False}
         try:
-            resp = await client.post(f"{API}/channels/{channel}/messages", json=body, headers={
-                "Authorization": f"Bot {self._token}", "User-Agent": USER_AGENT})
+            resp = await client.post(
+                f"{API}/channels/{channel}/messages",
+                json=body,
+                headers={"Authorization": f"Bot {self._token}", "User-Agent": USER_AGENT},
+            )
         except httpx.HTTPError as exc:
             logger.warning("discord send failed", error=type(exc).__name__)
             return
@@ -189,10 +197,18 @@ class DiscordChats:
         async with connect(GATEWAY, max_size=2**23) as ws:
             hello = json.loads(await ws.recv())
             interval = float((hello.get("d") or {}).get("heartbeat_interval", 41250)) / 1000
-            await ws.send(json.dumps({"op": 2, "d": {
-                "token": self._token, "intents": self.intents,
-                "properties": {"os": "windows", "browser": "akemi", "device": "akemi"},
-            }}))
+            await ws.send(
+                json.dumps(
+                    {
+                        "op": 2,
+                        "d": {
+                            "token": self._token,
+                            "intents": self.intents,
+                            "properties": {"os": "windows", "browser": "akemi", "device": "akemi"},
+                        },
+                    }
+                )
+            )
             beat = asyncio.create_task(self._heartbeat(ws, interval))
             try:
                 async for raw in ws:

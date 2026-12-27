@@ -61,9 +61,7 @@ class LLMProvider(abc.ABC):
     ) -> AsyncIterator[str]:
         """Gera pedaços de texto. Provedores que suportam SSE sobrescrevem isso
         para que o TTS comece a falar antes da resposta terminar."""
-        yield await self.complete(
-            messages, model=model, max_tokens=max_tokens, temperature=temperature
-        )
+        yield await self.complete(messages, model=model, max_tokens=max_tokens, temperature=temperature)
 
     async def aclose(self) -> None:  # pragma: no cover - trivial
         return None

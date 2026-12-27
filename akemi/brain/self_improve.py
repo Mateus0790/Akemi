@@ -96,9 +96,7 @@ class Proposal:
     decided_at: float = 0.0
 
     def describe(self) -> str:
-        what = (
-            f'"{self.owner_line}" → "{self.akemi_line}"' if self.kind == "exemplo" else f'"{self.text}"'
-        )
+        what = f'"{self.owner_line}" → "{self.akemi_line}"' if self.kind == "exemplo" else f'"{self.text}"'
         why = f" (motivo: {self.reason})" if self.reason else ""
         return f"#{self.id} [{self.status}] {KIND_LABEL.get(self.kind, self.kind)}: {what}{why}"
 
@@ -317,7 +315,10 @@ class Evolution:
             with origem("autoevolucao"):
                 raw = await llm.complete(
                     [Message("system", persona.system_prompt()), Message("user", prompt)],
-                    model=model, max_tokens=400, temperature=0.6, json_mode=True,
+                    model=model,
+                    max_tokens=400,
+                    temperature=0.6,
+                    json_mode=True,
                 )
         except ProviderError as exc:
             logger.warning("evolution reflection failed", error=str(exc))

@@ -73,9 +73,7 @@ class StreamResampler:
         self._carry = np.array([], dtype=PCM16_DTYPE)
 
     def push(self, samples: np.ndarray) -> np.ndarray:
-        out, self._carry = resample_int16(
-            samples, self.src_rate, self.dst_rate, self._carry
-        )
+        out, self._carry = resample_int16(samples, self.src_rate, self.dst_rate, self._carry)
         return out
 
 

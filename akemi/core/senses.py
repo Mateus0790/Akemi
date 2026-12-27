@@ -116,8 +116,11 @@ class Senses:
 
         stt = self._transcriber()
         ambient = AmbientAudioInput(
-            self.bus, stt.transcribe_background, VAD(self.settings.vad_aggressiveness).is_speech,
-            self.speech_state, self.pause,
+            self.bus,
+            stt.transcribe_background,
+            VAD(self.settings.vad_aggressiveness).is_speech,
+            self.speech_state,
+            self.pause,
             owner_talking=self._owner_talking,
             max_load=self.settings.system_audio_max_load,
         )
@@ -138,13 +141,19 @@ class Senses:
             from akemi.audio.voice_id import load_voice_id
 
             self.voice_id = load_voice_id(
-                s.data_dir, s.voice_model_path, inherit_s=s.followup_window_s, on_problem=self.on_voice_problem,
+                s.data_dir,
+                s.voice_model_path,
+                inherit_s=s.followup_window_s,
+                on_problem=self.on_voice_problem,
             )
             if self.voice_id is not None:
                 logger.info("voice recognition on", ready=self.voice_id.ready)
         self.voice_input = OwnerVoiceInput(
-            self.bus, stt.transcribe, VAD(s.vad_aggressiveness).is_speech,
-            self.speech_state, self.pause,
+            self.bus,
+            stt.transcribe,
+            VAD(s.vad_aggressiveness).is_speech,
+            self.speech_state,
+            self.pause,
             mode=s.mic_mode,
             wake_words=s.wake_words,
             followup_window_s=s.followup_window_s,
@@ -179,7 +188,10 @@ class Senses:
             describe = ScreenDescriber(provider, s.vision_model).describe
         self._screen_grabber = ScreenGrabber(s.screen_monitor)
         self.screen = ScreenWatcher(
-            self.bus, self._screen_grabber.grab, ocr.read, self.pause,
+            self.bus,
+            self._screen_grabber.grab,
+            ocr.read,
+            self.pause,
             window_title=active_window_title,
             describe=describe,
             interval_s=s.screen_interval_s,

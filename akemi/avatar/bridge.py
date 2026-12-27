@@ -48,6 +48,13 @@ class AvatarBridge:
 
     def _pat_from_tk(self) -> None:
         """Chamado na thread do Tk: o carinho vira evento no barramento."""
-        self._call_soon(self.bus.publish, Event(
-            "avatar.carinho", {}, source="avatar", trust=Trust.SYSTEM, priority=Priority.LOW,
-        ))
+        self._call_soon(
+            self.bus.publish,
+            Event(
+                "avatar.carinho",
+                {},
+                source="avatar",
+                trust=Trust.SYSTEM,
+                priority=Priority.LOW,
+            ),
+        )

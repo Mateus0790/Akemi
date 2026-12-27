@@ -76,7 +76,60 @@ END;
 SCHEMA_VERSION = 2  # 2: fatos com busca (facts_fts) e vetores
 
 STOPWORDS = set(
-    ["a", "o", "as", "os", "um", "uma", "de", "da", "do", "das", "dos", "e", "é", "em", "no", "na", "nos", "nas", "que", "pra", "para", "por", "com", "se", "eu", "tu", "ele", "ela", "você", "voce", "me", "te", "isso", "isto", "esse", "essa", "ai", "aí", "lá", "la", "ja", "já", "mas", "the", "and", "is", "are", "to", "of", "in", "it", "you"]
+    [
+        "a",
+        "o",
+        "as",
+        "os",
+        "um",
+        "uma",
+        "de",
+        "da",
+        "do",
+        "das",
+        "dos",
+        "e",
+        "é",
+        "em",
+        "no",
+        "na",
+        "nos",
+        "nas",
+        "que",
+        "pra",
+        "para",
+        "por",
+        "com",
+        "se",
+        "eu",
+        "tu",
+        "ele",
+        "ela",
+        "você",
+        "voce",
+        "me",
+        "te",
+        "isso",
+        "isto",
+        "esse",
+        "essa",
+        "ai",
+        "aí",
+        "lá",
+        "la",
+        "ja",
+        "já",
+        "mas",
+        "the",
+        "and",
+        "is",
+        "are",
+        "to",
+        "of",
+        "in",
+        "it",
+        "you",
+    ]
 )
 
 
@@ -134,9 +187,7 @@ class Memory:
         if not text:
             return False
         with self._lock:
-            cur = self._db.execute(
-                "INSERT OR IGNORE INTO facts(ts, text) VALUES (?, ?)", (time.time(), text[:500])
-            )
+            cur = self._db.execute("INSERT OR IGNORE INTO facts(ts, text) VALUES (?, ?)", (time.time(), text[:500]))
             self._db.commit()
             return cur.rowcount > 0
 
@@ -148,9 +199,7 @@ class Memory:
 
     def facts(self, limit: int = 30) -> list[str]:
         with self._lock:
-            rows = self._db.execute(
-                "SELECT text FROM facts ORDER BY ts DESC, id DESC LIMIT ?", (limit,)
-            ).fetchall()
+            rows = self._db.execute("SELECT text FROM facts ORDER BY ts DESC, id DESC LIMIT ?", (limit,)).fetchall()
         return [r[0] for r in rows]
 
     @staticmethod
@@ -256,13 +305,9 @@ class Memory:
             chosen: list[str] = []
             if related:
                 marks = ",".join("?" * len(related))
-                by_id = dict(self._db.execute(
-                    f"SELECT id, text FROM facts WHERE id IN ({marks})", related
-                ).fetchall())
+                by_id = dict(self._db.execute(f"SELECT id, text FROM facts WHERE id IN ({marks})", related).fetchall())
                 chosen = [by_id[r] for r in related if r in by_id]
-            newest = self._db.execute(
-                "SELECT text FROM facts ORDER BY ts DESC, id DESC LIMIT ?", (limit,)
-            ).fetchall()
+            newest = self._db.execute("SELECT text FROM facts ORDER BY ts DESC, id DESC LIMIT ?", (limit,)).fetchall()
         for (text,) in newest:
             if len(chosen) >= limit:
                 break
@@ -342,9 +387,7 @@ class Memory:
             sql += " AND kind = ?"
             args.append(kind)
         with self._lock:
-            rows = self._db.execute(
-                sql + " ORDER BY ts DESC, id DESC LIMIT ?", (*args, limit)
-            ).fetchall()
+            rows = self._db.execute(sql + " ORDER BY ts DESC, id DESC LIMIT ?", (*args, limit)).fetchall()
         return [Recall(*r) for r in reversed(rows)]
 
     # ------------------------------------------------------- consolidação

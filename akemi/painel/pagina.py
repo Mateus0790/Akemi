@@ -49,7 +49,9 @@ PAGE = r"""<!doctype html>
   .tag.later { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
   .switch { position: relative; width: 48px; height: 28px; flex: none; }
   .switch input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; }
-  .switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--line); transition: background .2s; }
+  .switch span {
+    position: absolute; inset: 0; border-radius: 99px; background: var(--line); transition: background .2s;
+  }
   .switch span::after {
     content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
     background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s;
@@ -68,7 +70,10 @@ PAGE = r"""<!doctype html>
   }
   button:disabled { opacity: .5; cursor: default; }
   .actions { display: flex; justify-content: flex-end; padding: 12px 0 14px; border-top: 1px solid var(--line); }
-  .status { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 16px; padding: 12px 0 14px; }
+  .status {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 4px 16px; padding: 12px 0 14px;
+  }
   .status div { color: var(--muted); font-size: 14px; }
   .status strong { color: var(--text); font-weight: 600; }
   #msg { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); max-width: calc(100% - 32px);
@@ -198,7 +203,9 @@ PAGE = r"""<!doctype html>
         ? {type: "text", maxlength: String(v.max_letras)}
         : {type: "number", min: String(v.minimo), max: String(v.maximo), step: "any"});
       input.value = v.valor; input.dataset.key = v.chave; input.setAttribute("aria-label", v.nome);
-      vs.append(el("div", {class: "row"}, [el("div", {class: "txt"}, [el("b", {text: v.nome}), when(v.na_hora)]), input]));
+      vs.append(el("div", {class: "row"}, [
+        el("div", {class: "txt"}, [el("b", {text: v.nome}), when(v.na_hora)]), input,
+      ]));
     }
   }
 
@@ -216,7 +223,9 @@ PAGE = r"""<!doctype html>
   async function load() {
     if (!token) return showLogin();
     try { render(await api("/api/estado")); }
-    catch (e) { if (e.message !== "token") $("sub").innerHTML = '<span class="err">Não consegui falar com ela.</span>'; }
+    catch (e) {
+      if (e.message !== "token") $("sub").innerHTML = '<span class="err">Não consegui falar com ela.</span>';
+    }
   }
 
   $("saveValues").addEventListener("click", () => {

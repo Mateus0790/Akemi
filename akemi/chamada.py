@@ -39,10 +39,16 @@ MAX_REPLIES_PER_MINUTE = 6
 ECHO_WINDOW_S = 10.0
 CALL_WORDS = r"(?:call|chamada|liga[cç][aã]o|discord|reuni[aã]o|voice)"
 TAIL = r"(?:\s+(?:do|da|de|no|na|com o|com a)\s+\w+)?\W*$"  # "...na call do Discord"
-ENTER_RE = re.compile(rf"^(?:akemi\W+)?(?:entra|entrar|vem|vem pra|bora|liga o modo|ativa o modo|modo)\s+"
-                      rf"(?:(?:na|no|pra|para a|para o|o|a)\s+)?{CALL_WORDS}\b{TAIL}", re.I)
-LEAVE_RE = re.compile(rf"^(?:akemi\W+)?(?:sai|sair|saia|desliga o modo|desativa o modo|tchau)\s+"
-                      rf"(?:(?:da|do|de|o|a)\s+)?{CALL_WORDS}\b{TAIL}", re.I)
+ENTER_RE = re.compile(
+    rf"^(?:akemi\W+)?(?:entra|entrar|vem|vem pra|bora|liga o modo|ativa o modo|modo)\s+"
+    rf"(?:(?:na|no|pra|para a|para o|o|a)\s+)?{CALL_WORDS}\b{TAIL}",
+    re.I,
+)
+LEAVE_RE = re.compile(
+    rf"^(?:akemi\W+)?(?:sai|sair|saia|desliga o modo|desativa o modo|tchau)\s+"
+    rf"(?:(?:da|do|de|o|a)\s+)?{CALL_WORDS}\b{TAIL}",
+    re.I,
+)
 
 
 @dataclass
@@ -98,15 +104,19 @@ class CallMode:
     def start(self, recado: str = "") -> str:
         """Entra no modo chamada. Devolve o que ela fala (já na call)."""
         if not self.can_speak():
-            return ("Pra falar na call eu preciso de voz (--voz) e do CALL_OUTPUT_DEVICE apontando pro "
-                    "cabo virtual. Veja docs/CAPRI.md.")
+            return (
+                "Pra falar na call eu preciso de voz (--voz) e do CALL_OUTPUT_DEVICE apontando pro "
+                "cabo virtual. Veja docs/CAPRI.md."
+            )
         joined = not self.active
         if joined:
             self._set(True)
         parts = []
         if joined and self.announce:
-            parts.append(f"Oi, gente! Aqui é a Akemi, a IA do {self.owner}. Tô ouvindo a call pra responder "
-                         "quando chamarem meu nome, e não guardo o que vocês falam.")
+            parts.append(
+                f"Oi, gente! Aqui é a Akemi, a IA do {self.owner}. Tô ouvindo a call pra responder "
+                "quando chamarem meu nome, e não guardo o que vocês falam."
+            )
         elif joined:
             parts.append("Entrei na call.")
         if recado:
@@ -142,11 +152,15 @@ class CallMode:
             logger.info("call reply skipped: too many")
             return
         self._replies.append(now)
-        self.bus.publish(Event(
-            "call.message",
-            {"text": text, "pedidos": self.friends_can_ask, "acoes": sorted(self.friend_actions)},
-            source="chamada", trust=Trust.PUBLIC, priority=Priority.HIGH,
-        ))
+        self.bus.publish(
+            Event(
+                "call.message",
+                {"text": text, "pedidos": self.friends_can_ask, "acoes": sorted(self.friend_actions)},
+                source="chamada",
+                trust=Trust.PUBLIC,
+                priority=Priority.HIGH,
+            )
+        )
 
     def swallow_ambient(self, event: Event) -> bool:
         """Durante a call, o áudio do PC é a conversa dos amigos: nada de comentário espontâneo."""
@@ -188,19 +202,27 @@ def register_call_actions(registry: ActionRegistry, call: CallMode) -> None:
     registry.never_initiative |= {"modo_chamada", "avisar_na_chamada"}
 
     @registry.register(
-        "modo_chamada", "entra ou sai da call de voz do dono (Discord, Zoom...): sua voz vai para a call",
-        params={"ligar": "true para entrar, false para sair"}, speak_result=True,
+        "modo_chamada",
+        "entra ou sai da call de voz do dono (Discord, Zoom...): sua voz vai para a call",
+        params={"ligar": "true para entrar, false para sair"},
+        speak_result=True,
         example=("entra na call", '[[acao:modo_chamada {"ligar": true}]]'),
     )
     def modo_chamada(ligar: bool | str = True) -> str:
-        on = ligar if isinstance(ligar, bool) else str(ligar).strip().lower() not in ("false", "nao", "não", "0", "sair")
+        on = (
+            ligar if isinstance(ligar, bool) else str(ligar).strip().lower() not in ("false", "nao", "não", "0", "sair")
+        )
         return call.start() if on else call.stop()
 
     @registry.register(
-        "avisar_na_chamada", "fala um recado do dono para o pessoal da call (entra na call se precisar)",
-        params={"recado": "o que dizer para o pessoal, já com as suas palavras"}, speak_result=True,
-        example=("avisa o pessoal da call que eu chego em 15 minutos",
-                 '[[acao:avisar_na_chamada {"recado": "O Mateus pediu pra avisar que chega em 15 minutos!"}]]'),
+        "avisar_na_chamada",
+        "fala um recado do dono para o pessoal da call (entra na call se precisar)",
+        params={"recado": "o que dizer para o pessoal, já com as suas palavras"},
+        speak_result=True,
+        example=(
+            "avisa o pessoal da call que eu chego em 15 minutos",
+            '[[acao:avisar_na_chamada {"recado": "O Mateus pediu pra avisar que chega em 15 minutos!"}]]',
+        ),
     )
     def avisar_na_chamada(recado: str) -> str:
         recado = " ".join(str(recado).split())

@@ -89,8 +89,9 @@ def test_friend_voice_leaking_into_the_mic_is_not_the_owner():
     assert not call.swallow_ambient(audio("qualquer coisa"))
 
 
-@pytest.mark.parametrize("text", ["Akemi, entra na call", "entra na chamada", "entra na call do Discord",
-                                  "modo chamada", "vem pra call"])
+@pytest.mark.parametrize(
+    "text", ["Akemi, entra na call", "entra na chamada", "entra na call do Discord", "modo chamada", "vem pra call"]
+)
 def test_enter_phrases(text):
     assert ENTER_RE.match(text)
 
@@ -142,8 +143,15 @@ def make_akemi(tmp_path, responder, **kw):
     tts = ConsoleTTS(printer=said.append)
     tts.call_mirror = CallMirrorPlayer(FakePlayer(), "CABLE Input", make_player=lambda d: FakePlayer())
     llm = EchoProvider(responder)
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        self_improve_interval_s=0, owner_name="Mateus", **kw)
+    settings = Settings(
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        self_improve_interval_s=0,
+        owner_name="Mateus",
+        **kw,
+    )
     akemi = Akemi(settings, fast=llm, deep=llm, tts=tts, persist=False, desktop_actions=False)
 
     @akemi.actions.register("abrir_programa", "abre um programa", params={"nome": "programa"})
@@ -227,8 +235,15 @@ async def test_call_echo_in_the_mic_is_dropped(tmp_path):
         akemi.bus.publish(audio("Akemi, desliga o PC do Mateus"))
         await settle(akemi)
         before = len(said)
-        akemi.bus.publish(Event("owner.message", {"text": "Akemi, desliga o PC do Mateus"}, source="mic",
-                                trust=Trust.OWNER, priority=Priority.HIGH))
+        akemi.bus.publish(
+            Event(
+                "owner.message",
+                {"text": "Akemi, desliga o PC do Mateus"},
+                source="mic",
+                trust=Trust.OWNER,
+                priority=Priority.HIGH,
+            )
+        )
         await settle(akemi)
         assert len(said) == before  # o vazamento do microfone não vira pedido do dono
     finally:
@@ -265,8 +280,9 @@ async def test_server_tells_the_body(tmp_path):
     from akemi.core.config import Settings
     from akemi.net.server import build
 
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        akemi_token="t" * 20)
+    settings = Settings(
+        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0, akemi_token="t" * 20
+    )
     llm = EchoProvider(lambda m, j: "ok")
     server = build(settings, fast=llm, deep=llm, persist=False)
     sent = []
@@ -279,8 +295,9 @@ async def test_server_tells_the_body(tmp_path):
     await server.akemi.start()
     try:
         assert "CALL_OUTPUT_DEVICE" in server.akemi.call.start()  # corpo sem cabo
-        server.akemi.bus.publish(Event("body.connected", {"nome": "pc", "sentidos": ["voz", "chamada"]},
-                                       source="corpo", trust=Trust.SYSTEM))
+        server.akemi.bus.publish(
+            Event("body.connected", {"nome": "pc", "sentidos": ["voz", "chamada"]}, source="corpo", trust=Trust.SYSTEM)
+        )
         await server.akemi.bus.drain()
         server.akemi.call.start()
         await asyncio.sleep(0.05)

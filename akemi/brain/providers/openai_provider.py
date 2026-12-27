@@ -37,17 +37,14 @@ class OpenAICompatibleProvider(LLMProvider):
         headers = {"Content-Type": "application/json"}
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
-        self._client = client or httpx.AsyncClient(
-            base_url=base_url.rstrip("/"), headers=headers, timeout=timeout
-        )
+        self._client = client or httpx.AsyncClient(base_url=base_url.rstrip("/"), headers=headers, timeout=timeout)
 
     @staticmethod
     def _content(m: Message):
         if not m.images:
             return m.content
         return [{"type": "text", "text": m.content}] + [
-            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img}"}}
-            for img in m.images
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{img}"}} for img in m.images
         ]
 
     @classmethod

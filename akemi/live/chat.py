@@ -108,11 +108,7 @@ class ChatBatcher:
         ranked = sorted(pending, key=lambda m: self.score(m, now), reverse=True)
         chosen: list[ChatMessage] = []
         for m in ranked:
-            if (
-                self.score(m, now) <= 0
-                or m.user.lower() in seen_users
-                or self._in_cooldown(m.user, now)
-            ):
+            if self.score(m, now) <= 0 or m.user.lower() in seen_users or self._in_cooldown(m.user, now):
                 continue
             chosen.append(m)
             seen_users.add(m.user.lower())
@@ -144,10 +140,7 @@ class ChatBatcher:
         event = Event(
             kind="chat.batch",
             payload={
-                "messages": [
-                    {"user": m.user, "text": m.text, "platform": m.platform, "flags": m.flags}
-                    for m in chosen
-                ]
+                "messages": [{"user": m.user, "text": m.text, "platform": m.platform, "flags": m.flags} for m in chosen]
             },
             source=chosen[0].platform,
             trust=Trust.PUBLIC,

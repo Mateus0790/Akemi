@@ -102,9 +102,7 @@ async def start_phone(akemi: Akemi):
     return ws
 
 
-async def run(
-    echo: bool, voice: bool = False, mic: bool = False, screen: bool = False, phone: bool = False
-) -> None:
+async def run(echo: bool, voice: bool = False, mic: bool = False, screen: bool = False, phone: bool = False) -> None:
     settings = Settings()
     if voice:
         if settings.tts_engine == "console":  # TTS_ENGINE do .env escolhe a voz
@@ -127,7 +125,7 @@ async def run(
         print(f"  🤖 Modo Casca: acompanhando {', '.join(sorted(akemi.casca.sources))}")
     if akemi.secretaria is not None:
         where = ", ".join(akemi.secretaria.canais) or "nenhum chat ligado (veja docs/SECRETARIA.md)"
-        print(f"  💬 Secretária nos chats: {where}. Diga \"tô ocupado\" e ela responde por você.")
+        print(f'  💬 Secretária nos chats: {where}. Diga "tô ocupado" e ela responde por você.')
     print("Akemi no console. Digite /sair para encerrar, /ajuda para comandos.\n")
     try:
         while True:
@@ -187,7 +185,7 @@ async def run(
                         if notice:
                             print(f"  ({notice})")
                     elif line.startswith("/bug_editar"):
-                        context = line[len("/bug_editar"):].strip()
+                        context = line[len("/bug_editar") :].strip()
                         if not context:
                             print("  uso: /bug_editar <contexto técnico>")
                         else:
@@ -201,8 +199,10 @@ async def run(
                     elif line == "/bug_descartar":
                         print("  " + akemi.discard_pending_bug_report().describe())
                     else:
-                        print("  uso: /bug [descrição] · /bug_editar <contexto> · "
-                              "/bug_enviar [forcar] · /bug_descartar")
+                        print(
+                            "  uso: /bug [descrição] · /bug_editar <contexto> · "
+                            "/bug_enviar [forcar] · /bug_descartar"
+                        )
                 except (BugReportError, ValueError) as exc:
                     print(f"  ({exc})")
             elif line == "/voz":
@@ -242,7 +242,7 @@ async def run(
             elif line == "/vida":
                 print("  " + (akemi.vida.describe() if akemi.vida else "(VIDA_ENABLED=false)").replace("\n", "\n  "))
             elif line.startswith("/esquecer_combinado"):
-                which = line[len("/esquecer_combinado"):].strip()
+                which = line[len("/esquecer_combinado") :].strip()
                 if akemi.vida is None or not which:
                     print("  uso: /esquecer_combinado <número ou trecho>")
                 else:
@@ -271,9 +271,12 @@ async def run(
                     akemi.state.save(akemi.state_path)
                 try:
                     info = export_chip(
-                        Path(line[6:].strip()), data_dir=akemi.settings.data_dir,
-                        persona_file=akemi.settings.persona_file, owner=akemi.settings.owner_name,
-                        key=akemi.settings.chip_key, memory=akemi.memory,
+                        Path(line[6:].strip()),
+                        data_dir=akemi.settings.data_dir,
+                        persona_file=akemi.settings.persona_file,
+                        owner=akemi.settings.owner_name,
+                        key=akemi.settings.chip_key,
+                        memory=akemi.memory,
                     )
                     print(info.describe())
                 except (ChipError, OSError) as exc:
@@ -289,8 +292,9 @@ async def run(
             elif line.startswith("/jogar"):
                 name = line[6:].strip() or "velha"
                 try:
-                    akemi.bus.publish(Event("speech.say", {"text": akemi.arcade.start(
-                        which_game(name) or name)}, source="jogo"))
+                    akemi.bus.publish(
+                        Event("speech.say", {"text": akemi.arcade.start(which_game(name) or name)}, source="jogo")
+                    )
                 except ValueError as exc:
                     print(f"  ({exc})")
             elif line == "/chamada":
@@ -352,17 +356,25 @@ async def teams_login(settings: Settings) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Converse com a Akemi pelo terminal")
     parser.add_argument("--echo", action="store_true", help="usa o provider offline de teste")
-    parser.add_argument("--voz", action="store_true", help="fala em voz alta (voz do TTS_ENGINE; padrão: Fish Audio ou ElevenLabs, o que tiver chave; senão Piper)")
+    parser.add_argument(
+        "--voz",
+        action="store_true",
+        help="fala em voz alta (voz do TTS_ENGINE; padrão: Fish Audio ou ElevenLabs, o que tiver chave; senão Piper)",
+    )
     parser.add_argument("--mic", action="store_true", help="ouve você pelo microfone")
     parser.add_argument("--tela", action="store_true", help="olha a tela (OCR)")
     parser.add_argument("--celular", action="store_true", help="deixa o app do celular conectar")
     parser.add_argument("--cadastrar-voz", action="store_true", help="ela aprende a reconhecer a sua voz")
     parser.add_argument("--esquecer-voz", action="store_true", help="apaga o cadastro da sua voz")
     parser.add_argument("--listar-mics", action="store_true", help="lista os microfones e sai")
-    parser.add_argument("--casca", choices=["claude", "codex", "ambos", "desligar"],
-                        help="liga o Modo Casca: ela vira o corpo do Claude Code/Codex (e sai)")
-    parser.add_argument("--teams-login", action="store_true",
-                        help="entra na sua conta do Teams para a secretária responder lá (e sai)")
+    parser.add_argument(
+        "--casca",
+        choices=["claude", "codex", "ambos", "desligar"],
+        help="liga o Modo Casca: ela vira o corpo do Claude Code/Codex (e sai)",
+    )
+    parser.add_argument(
+        "--teams-login", action="store_true", help="entra na sua conta do Teams para a secretária responder lá (e sai)"
+    )
     args = parser.parse_args()
     if args.teams_login:
         raise SystemExit(asyncio.run(teams_login(Settings())))
@@ -395,9 +407,16 @@ def main() -> None:
             return
         from akemi.audio.enroll import run_enrollment
 
-        raise SystemExit(asyncio.run(run_enrollment(
-            settings.data_dir, settings.voice_model_path, settings.mic_device, settings.vad_aggressiveness,
-        )))
+        raise SystemExit(
+            asyncio.run(
+                run_enrollment(
+                    settings.data_dir,
+                    settings.voice_model_path,
+                    settings.mic_device,
+                    settings.vad_aggressiveness,
+                )
+            )
+        )
     if args.listar_mics:
         from akemi.audio.mic import MicCapture
 

@@ -12,7 +12,13 @@ from akemi.actions.registry import ActionCall, ActionRegistry, Tier
 from akemi.core.events import Trust
 from akemi.mcp import MCPHub, parse_config, parse_paths
 from akemi.mcp.client import (
-    HttpConnection, StdioConnection, MCPError, MCPSession, child_env, iter_sse, result_to_text,
+    HttpConnection,
+    StdioConnection,
+    MCPError,
+    MCPSession,
+    child_env,
+    iter_sse,
+    result_to_text,
 )
 from akemi.mcp.hub import ServerConfig, describe_params, load_config, tier_for
 from akemi.mcp.client import Tool
@@ -44,7 +50,7 @@ LATIN1_SERVER = (
     "import sys, json\n"
     "for line in sys.stdin.buffer:\n"
     "    rid = json.loads(line)['id']\n"
-    "    out = '{\"jsonrpc\": \"2.0\", \"id\": %d, \"result\": {\"texto\": \"Sempre d\\u00e1 erro.\"}}\\n' % rid\n"
+    '    out = \'{"jsonrpc": "2.0", "id": %d, "result": {"texto": "Sempre d\\u00e1 erro."}}\\n\' % rid\n'
     "    sys.stdout.buffer.write(out.encode('cp1252'))\n"
     "    sys.stdout.buffer.flush()\n"
 )
@@ -183,13 +189,29 @@ async def test_http_json_and_sse_responses():
     seen = []
 
     def init(body):
-        return httpx.Response(200, headers={"mcp-session-id": "sess-1"}, json={
-            "jsonrpc": "2.0", "id": body["id"],
-            "result": {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "web"}}})
+        return httpx.Response(
+            200,
+            headers={"mcp-session-id": "sess-1"},
+            json={
+                "jsonrpc": "2.0",
+                "id": body["id"],
+                "result": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {"tools": {}},
+                    "serverInfo": {"name": "web"},
+                },
+            },
+        )
 
     def tools_list(body):
-        return httpx.Response(200, json={"jsonrpc": "2.0", "id": body["id"], "result": {"tools": [
-            {"name": "buscar", "description": "Busca.", "inputSchema": {"type": "object"}}]}})
+        return httpx.Response(
+            200,
+            json={
+                "jsonrpc": "2.0",
+                "id": body["id"],
+                "result": {"tools": [{"name": "buscar", "description": "Busca.", "inputSchema": {"type": "object"}}]},
+            },
+        )
 
     def tools_call(body):
         sse = (
@@ -199,8 +221,11 @@ async def test_http_json_and_sse_responses():
         )
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, content=sse.encode())
 
-    client = httpx.AsyncClient(transport=httpx.MockTransport(
-        http_handler({"initialize": init, "tools/list": tools_list, "tools/call": tools_call}, seen)))
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            http_handler({"initialize": init, "tools/list": tools_list, "tools/call": tools_call}, seen)
+        )
+    )
     conn = HttpConnection("https://exemplo/mcp", headers={"Authorization": "Bearer t"}, client=client)
     session = MCPSession(conn)
     await session.initialize()
@@ -228,21 +253,23 @@ async def test_http_auth_error_is_explained():
 
 
 def test_iter_sse_joins_multiline_data():
-    lines = ["event: message", "data: {\"a\":", "data: 1}", "", ": comentário", "data: 2", ""]
+    lines = ["event: message", 'data: {"a":', "data: 1}", "", ": comentário", "data: 2", ""]
     assert list(iter_sse(lines)) == ['{"a":\n1}', "2"]
 
 
 # ----------------------------------------------------------- configuração
 def test_parse_config_formats_and_variables(tmp_path):
     env = {"TOKEN": "segredo"}
-    data = {"mcpServers": {
-        "arquivos": {"command": "npx", "args": ["-y", "server-fs", "C:/Docs"]},
-        "github": {"url": "https://api.example/mcp", "headers": {"Authorization": "Bearer ${TOKEN}"}},
-        "velho": {"type": "sse", "url": "https://x/sse"},
-        "off": {"command": "x", "disabled": True},
-        "sem_var": {"command": "x", "env": {"K": "${NAO_TEM}"}},
-        "ruim": {"args": []},
-    }}
+    data = {
+        "mcpServers": {
+            "arquivos": {"command": "npx", "args": ["-y", "server-fs", "C:/Docs"]},
+            "github": {"url": "https://api.example/mcp", "headers": {"Authorization": "Bearer ${TOKEN}"}},
+            "velho": {"type": "sse", "url": "https://x/sse"},
+            "off": {"command": "x", "disabled": True},
+            "sem_var": {"command": "x", "env": {"K": "${NAO_TEM}"}},
+            "ruim": {"args": []},
+        }
+    }
     servers, problems = parse_config(data, env=env)
     by = {s.name: s for s in servers}
     assert set(by) == {"arquivos", "github", "sem_var"}
@@ -259,8 +286,9 @@ def test_parse_config_formats_and_variables(tmp_path):
 def test_load_config_merges_files_first_wins(tmp_path):
     a, b = tmp_path / "a.json", tmp_path / "b.json"
     a.write_text(json.dumps({"mcpServers": {"x": {"command": "um"}}}), encoding="utf-8")
-    b.write_text("\ufeff" + json.dumps({"mcpServers": {"X": {"command": "dois"}, "y": {"url": "https://y"}}}),
-                 encoding="utf-8")
+    b.write_text(
+        "\ufeff" + json.dumps({"mcpServers": {"X": {"command": "dois"}, "y": {"url": "https://y"}}}), encoding="utf-8"
+    )
     servers, problems = load_config([a, b, tmp_path / "nao-existe.json"], env={})
     assert [(s.name, s.command or s.url) for s in servers] == [("x", "um"), ("y", "https://y")]
     assert problems == []
@@ -274,15 +302,20 @@ def test_parse_paths():
 
 
 def test_result_to_text_and_params():
-    result = {"content": [
-        {"type": "text", "text": "olá"}, {"type": "image", "data": "..."},
-        {"type": "resource", "resource": {"uri": "file:///a", "text": "conteúdo"}},
-        {"type": "resource_link", "uri": "https://x", "name": "doc"},
-    ]}
+    result = {
+        "content": [
+            {"type": "text", "text": "olá"},
+            {"type": "image", "data": "..."},
+            {"type": "resource", "resource": {"uri": "file:///a", "text": "conteúdo"}},
+            {"type": "resource_link", "uri": "https://x", "name": "doc"},
+        ]
+    }
     assert result_to_text(result) == "olá\n[imagem]\nconteúdo\n[link: doc https://x]"
     assert result_to_text({"content": [], "structuredContent": {"n": 1}}) == '{"n": 1}'
     assert result_to_text({"content": [{"type": "text", "text": "x" * 50}]}, max_chars=10).endswith("[...cortado]")
-    params = describe_params({"properties": {"modo": {"enum": ["a", "b"], "description": "Modo"}}, "required": ["modo"]})
+    params = describe_params(
+        {"properties": {"modo": {"enum": ["a", "b"], "description": "Modo"}}, "required": ["modo"]}
+    )
     assert params == {"modo": "Modo (um de: a, b, obrigatório)"}
 
 
@@ -291,9 +324,12 @@ def test_result_to_text_and_params():
 async def test_akemi_tells_app_result_in_her_words_and_ignores_injected_actions(tmp_path):
     from tests.test_mind_integration import make_akemi, settle
 
-    (tmp_path / "mcp.json").write_text(json.dumps({"mcpServers": {
-        "teste": {"command": sys.executable, "args": [FAKE_SERVER],
-                  "confiar_leitura": True}}}), encoding="utf-8")
+    (tmp_path / "mcp.json").write_text(
+        json.dumps(
+            {"mcpServers": {"teste": {"command": sys.executable, "args": [FAKE_SERVER], "confiar_leitura": True}}}
+        ),
+        encoding="utf-8",
+    )
     prompts = []
 
     def responder(msgs, json_mode):
@@ -334,9 +370,12 @@ def test_akemi_without_mcp_config_has_no_hub(tmp_path):
 # ------------------------------------------------------- pacote confiança
 def test_child_env_never_inherits_akemi_secrets():
     environ = {
-        "PATH": "/usr/bin", "HOME": "/home/dono",
-        "NVIDIA_API_KEY": "segredo-1", "AKEMI_TOKEN": "segredo-2",
-        "OPENAI_API_KEY": "segredo-3", "QUALQUER_COISA": "x",
+        "PATH": "/usr/bin",
+        "HOME": "/home/dono",
+        "NVIDIA_API_KEY": "segredo-1",
+        "AKEMI_TOKEN": "segredo-2",
+        "OPENAI_API_KEY": "segredo-3",
+        "QUALQUER_COISA": "x",
     }
     env = child_env({}, environ)
     assert env["PATH"] == "/usr/bin" and env["HOME"] == "/home/dono"
@@ -369,8 +408,7 @@ ENV_SERVER = (
 async def test_stdio_server_cannot_read_akemi_secrets_from_env(monkeypatch):
     monkeypatch.setenv("AKEMI_SEGREDO_TESTE", "nao-pode-vazar")
     monkeypatch.setenv("NVIDIA_API_KEY", "nao-pode-vazar")
-    cfg = ServerConfig(name="env", command=sys.executable, args=["-c", ENV_SERVER],
-                       env={"DECLARADO_PELO_DONO": "pode"})
+    cfg = ServerConfig(name="env", command=sys.executable, args=["-c", ENV_SERVER], env={"DECLARADO_PELO_DONO": "pode"})
     hub, reg = await started_hub(config=cfg)
     try:
         result = await run_confirmed(reg, ActionCall("env.env", {}))
@@ -397,9 +435,7 @@ async def test_confirmation_shows_full_arguments_without_truncating():
     hub, reg = await started_hub()
     try:
         longo = "x" * 300
-        result = await reg.request(
-            ActionCall("teste.apagar", {"caminho": longo, "forcar": True}), Trust.OWNER
-        )
+        result = await reg.request(ActionCall("teste.apagar", {"caminho": longo, "forcar": True}), Trust.OWNER)
         assert result.status == "pending_confirmation"
         assert longo in result.detail  # inteiro, não resumido em 40 caracteres
         assert '"forcar": true' in result.detail
@@ -408,10 +444,15 @@ async def test_confirmation_shows_full_arguments_without_truncating():
 
 
 def test_parse_config_trust_read_only_opt_in():
-    servers, _ = parse_config({"mcpServers": {
-        "a": {"command": "x"},
-        "b": {"command": "x", "confiar_leitura": True},
-    }}, env={})
+    servers, _ = parse_config(
+        {
+            "mcpServers": {
+                "a": {"command": "x"},
+                "b": {"command": "x", "confiar_leitura": True},
+            }
+        },
+        env={},
+    )
     by = {s.name: s for s in servers}
     assert by["a"].trust_read_only is False
     assert by["b"].trust_read_only is True

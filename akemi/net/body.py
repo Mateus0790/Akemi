@@ -174,7 +174,9 @@ class Body:
     def sense_list(self) -> list[str]:
         from akemi.core.orchestrator import local_senses
 
-        return local_senses(self.settings, self.voice.engine, desktop_actions=any(self.actions.get(n) for n in PC_ACTIONS))
+        return local_senses(
+            self.settings, self.voice.engine, desktop_actions=any(self.actions.get(n) for n in PC_ACTIONS)
+        )
 
     # -------------------------------------------------------------- envio
     async def send(self, type_: str, **fields: Any) -> bool:
@@ -255,15 +257,23 @@ class Body:
             return
         result = await self.actions.execute_authorized(ActionCall(name, args))
         logger.info("action executed for core", action=name, status=result.status)
-        value = result.value if isinstance(result.value, (str, int, float, bool)) or result.value is None else str(result.value)
+        value = (
+            result.value
+            if isinstance(result.value, (str, int, float, bool)) or result.value is None
+            else str(result.value)
+        )
         await self.send("action_result", id=aid, status=result.status, detail=result.detail, value=value)
 
     async def session(self, conn: Any) -> None:
         """Uma conexão: autentica e processa mensagens até cair."""
-        await conn.send(proto.encode(
-            "hello", token=self.token, version=proto.VERSION,
-            corpo={"nome": self.name, "sentidos": self.sense_list()},
-        ))
+        await conn.send(
+            proto.encode(
+                "hello",
+                token=self.token,
+                version=proto.VERSION,
+                corpo={"nome": self.name, "sentidos": self.sense_list()},
+            )
+        )
         self.conn = conn
         self.connected.set()
         try:
@@ -322,14 +332,19 @@ class Body:
         from akemi.avatar.window import AvatarWindow
 
         s = self.settings
-        window = AvatarWindow(scale=s.avatar_scale, skin=s.avatar_skin, perch_on_windows=s.avatar_perch,
-                              sleep_after_s=s.avatar_sleep_after_s)
+        window = AvatarWindow(
+            scale=s.avatar_scale,
+            skin=s.avatar_skin,
+            perch_on_windows=s.avatar_perch,
+            sleep_after_s=s.avatar_sleep_after_s,
+        )
 
         async def toggle_pause() -> None:
             await self.send("resume" if self.pause.paused else "pause")
 
-        bridge = AvatarBridge(self.bus, window,
-                              on_menu=lambda what: asyncio.ensure_future(toggle_pause()) if what == "pausar" else None)
+        bridge = AvatarBridge(
+            self.bus, window, on_menu=lambda what: asyncio.ensure_future(toggle_pause()) if what == "pausar" else None
+        )
         if not window.start():
             return window.error or "não abriu"
         bridge.register()
@@ -383,14 +398,13 @@ async def console(body: Body) -> None:
             if line == "/bug" or line.startswith("/bug "):
                 await body.send("bug_report", acao="preview", texto=line[4:].strip())
             elif line.startswith("/bug_editar"):
-                await body.send("bug_report", acao="editar", texto=line[len("/bug_editar"):].strip())
+                await body.send("bug_report", acao="editar", texto=line[len("/bug_editar") :].strip())
             elif line.startswith("/bug_enviar"):
                 await body.send("bug_report", acao="enviar", forcar=("forcar" in line or "forçar" in line))
             elif line == "/bug_descartar":
                 await body.send("bug_report", acao="descartar")
             else:
-                print("  uso: /bug [descrição] · /bug_editar <texto> · "
-                      "/bug_enviar [forcar] · /bug_descartar")
+                print("  uso: /bug [descrição] · /bug_editar <texto> · " "/bug_enviar [forcar] · /bug_descartar")
         elif line == "/pausar":
             await body.send("pause")
         elif line == "/voltar":
@@ -429,7 +443,11 @@ def main() -> None:
 
     parser = argparse.ArgumentParser(description="Corpo da Akemi (conecta ao núcleo)")
     parser.add_argument("--servidor", help="endereço do núcleo, ex. ws://192.168.0.10:8765")
-    parser.add_argument("--voz", action="store_true", help="fala em voz alta (voz do TTS_ENGINE; padrão: Fish Audio ou ElevenLabs, o que tiver chave; senão Piper)")
+    parser.add_argument(
+        "--voz",
+        action="store_true",
+        help="fala em voz alta (voz do TTS_ENGINE; padrão: Fish Audio ou ElevenLabs, o que tiver chave; senão Piper)",
+    )
     parser.add_argument("--mic", action="store_true", help="ouve você pelo microfone")
     parser.add_argument("--tela", action="store_true", help="olha a tela (OCR)")
     parser.add_argument("--audio-pc", action="store_true", help="ouve o áudio do PC")

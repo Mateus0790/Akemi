@@ -26,10 +26,17 @@ API = "https://api.telegram.org"
 POLL_TIMEOUT_S = 30
 ALLOWED_UPDATES = ["message", "business_message"]
 # O que não é texto vira uma descrição, para virar recado do mesmo jeito.
-MEDIA = (("voice", "mandou um áudio"), ("audio", "mandou um áudio"), ("video_note", "mandou um vídeo"),
-         ("video", "mandou um vídeo"), ("photo", "mandou uma foto"), ("sticker", "mandou uma figurinha"),
-         ("document", "mandou um arquivo"), ("location", "mandou uma localização"),
-         ("contact", "mandou um contato"))
+MEDIA = (
+    ("voice", "mandou um áudio"),
+    ("audio", "mandou um áudio"),
+    ("video_note", "mandou um vídeo"),
+    ("video", "mandou um vídeo"),
+    ("photo", "mandou uma foto"),
+    ("sticker", "mandou uma figurinha"),
+    ("document", "mandou um arquivo"),
+    ("location", "mandou uma localização"),
+    ("contact", "mandou um contato"),
+)
 
 
 class TelegramError(RuntimeError):
@@ -54,8 +61,15 @@ def sender_name(user: dict) -> str:
 
 
 class TelegramChats:
-    def __init__(self, secretaria: Secretaria, token: str, *, client: httpx.AsyncClient | None = None,
-                 base_url: str = API, poll_timeout_s: int = POLL_TIMEOUT_S) -> None:
+    def __init__(
+        self,
+        secretaria: Secretaria,
+        token: str,
+        *,
+        client: httpx.AsyncClient | None = None,
+        base_url: str = API,
+        poll_timeout_s: int = POLL_TIMEOUT_S,
+    ) -> None:
         if not token.strip():
             raise ValueError("faltou o TELEGRAM_BOT_TOKEN")
         self.secretaria = secretaria

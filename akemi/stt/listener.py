@@ -121,9 +121,7 @@ class OwnerVoiceInput:
         segment = self.segmenter.push(frame)
         if not was_in_speech and self.segmenter.in_speech and self.speech_state.speaking:
             # Barge-in: você começou a falar por cima dela.
-            self.bus.publish(
-                Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT)
-            )
+            self.bus.publish(Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT))
         if segment is None:
             return None
         return await self.handle_segment(segment, heard=time.monotonic())
@@ -140,9 +138,7 @@ class OwnerVoiceInput:
             "voice_id_ms": round(voice_s * 1000),
         }
 
-    async def handle_segment(
-        self, segment: bytes, now: float | None = None, heard: float | None = None
-    ) -> str | None:
+    async def handle_segment(self, segment: bytes, now: float | None = None, heard: float | None = None) -> str | None:
         heard = time.monotonic() if heard is None else heard
         try:
             raw = await self.transcribe(segment)
@@ -175,9 +171,7 @@ class OwnerVoiceInput:
         if called and is_bare_wake_word(text, self.wake_words):
             # Só o chamado: para de falar (se estiver) e espera o pedido.
             logger.info("wake word heard, listening")
-            self.bus.publish(
-                Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT)
-            )
+            self.bus.publish(Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT))
             self.bus.publish(Event("owner.wake", source="mic", trust=Trust.OWNER, priority=Priority.HIGH))
             return None
         voice_s = 0.0
@@ -192,20 +186,32 @@ class OwnerVoiceInput:
                 self.bus.publish(
                     Event("owner.speech_started", source="mic", trust=Trust.PUBLIC, priority=Priority.URGENT)
                 )
-                self.bus.publish(Event(
-                    "voice.guest",
-                    {"text": text, "quem": verdict.who, "nota": verdict.score, "motivo": verdict.reason,
-                     "latency": self._latency(heard, raw, voice_s)},
-                    source="mic", trust=Trust.PUBLIC, priority=Priority.HIGH,
-                ))
+                self.bus.publish(
+                    Event(
+                        "voice.guest",
+                        {
+                            "text": text,
+                            "quem": verdict.who,
+                            "nota": verdict.score,
+                            "motivo": verdict.reason,
+                            "latency": self._latency(heard, raw, voice_s),
+                        },
+                        source="mic",
+                        trust=Trust.PUBLIC,
+                        priority=Priority.HIGH,
+                    )
+                )
                 return text
         logger.info("owner said", text=text)
+        self.bus.publish(Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT))
         self.bus.publish(
-            Event("owner.speech_started", source="mic", trust=Trust.OWNER, priority=Priority.URGENT)
-        )
-        self.bus.publish(
-            Event("owner.message", {"text": text, "via": "mic", "latency": self._latency(heard, raw, voice_s)},
-                  source="mic", trust=Trust.OWNER, priority=Priority.HIGH)
+            Event(
+                "owner.message",
+                {"text": text, "via": "mic", "latency": self._latency(heard, raw, voice_s)},
+                source="mic",
+                trust=Trust.OWNER,
+                priority=Priority.HIGH,
+            )
         )
         return text
 
@@ -284,7 +290,6 @@ class AmbientAudioInput:
         if len(text) <= 3 or is_hallucination(text) or is_echo(text, self.speech_state.recent_speech):
             return None
         self.bus.publish(
-            Event("ambient.audio", {"text": text}, source="system-audio",
-                  trust=Trust.PUBLIC, priority=Priority.LOW)
+            Event("ambient.audio", {"text": text}, source="system-audio", trust=Trust.PUBLIC, priority=Priority.LOW)
         )
         return text

@@ -107,10 +107,7 @@ def slugify(text: str, limit: int = 32) -> str:
 
 def scrubbed_env() -> dict[str, str]:
     """Ambiente para rodar os testes: sem as suas chaves e tokens."""
-    env = {
-        k: v for k, v in os.environ.items()
-        if not SECRETISH_ENV.search(k) and not GIT_ENV_CONFIG.match(k)
-    }
+    env = {k: v for k, v in os.environ.items() if not SECRETISH_ENV.search(k) and not GIT_ENV_CONFIG.match(k)}
     env["AKEMI_OFICINA"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
@@ -130,7 +127,11 @@ def auth_env(token: str) -> dict[str, str]:
 
 async def run(args: list[str], cwd: Path, env: dict[str, str] | None = None, timeout: float = 120.0) -> tuple[int, str]:
     proc = await asyncio.create_subprocess_exec(
-        *args, cwd=str(cwd), env=env, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT,
+        *args,
+        cwd=str(cwd),
+        env=env,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.STDOUT,
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout)
@@ -275,7 +276,10 @@ class Oficina:
                 changed = apply_plan(plan, work)
             except PatchError as exc:
                 logger.info("oficina patch rejected", attempt=attempt, error=str(exc))
-                messages += [Message("assistant", raw), Message("user", f"Não deu para aplicar: {exc}\n\n{FORMAT_HELP}")]
+                messages += [
+                    Message("assistant", raw),
+                    Message("user", f"Não deu para aplicar: {exc}\n\n{FORMAT_HELP}"),
+                ]
                 plan = None
                 continue
             code, test_out = await run(self.test_cmd, work, scrubbed_env(), self.test_timeout_s)
@@ -285,9 +289,12 @@ class Oficina:
             logger.info("oficina tests failed", attempt=attempt)
             messages += [
                 Message("assistant", raw),
-                Message("user", "Os testes falharam com a sua mudança. Saída (final):\n"
-                        f"{test_out[-3000:]}\n\nMande a mudança inteira de novo, corrigida, a partir do "
-                        f"código original.\n\n{FORMAT_HELP}"),
+                Message(
+                    "user",
+                    "Os testes falharam com a sua mudança. Saída (final):\n"
+                    f"{test_out[-3000:]}\n\nMande a mudança inteira de novo, corrigida, a partir do "
+                    f"código original.\n\n{FORMAT_HELP}",
+                ),
             ]
             plan = None
         if plan is None:
@@ -298,7 +305,9 @@ class Oficina:
         _, diff = await run(["git", "diff", "--cached", "--unified=0"], work)
         added = "\n".join(line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++"))
         if found := leaks(added + "\n" + plan.title + "\n" + plan.description):
-            return Result("recusado", request, title=plan.title, detail=f"o diff tem {', '.join(found)}: não publico isso")
+            return Result(
+                "recusado", request, title=plan.title, detail=f"o diff tem {', '.join(found)}: não publico isso"
+            )
 
         passed = re.findall(r"(\d+) passed", test_out)
         body = self._pr_body(request, plan.description, changed, passed[-1] if passed else "")
@@ -313,7 +322,9 @@ class Oficina:
         code, out = await run(["git", *ident, "commit", "-q", "-m", msg], work)
         if code:
             raise OficinaError(f"commit falhou: {out.strip()[-200:]}")
-        code, out = await run(["git", "push", self.remote_url, f"HEAD:refs/heads/{branch}"], work, git_auth, timeout=180)
+        code, out = await run(
+            ["git", "push", self.remote_url, f"HEAD:refs/heads/{branch}"], work, git_auth, timeout=180
+        )
         if code:
             raise OficinaError(f"push falhou: {out.strip()[-200:]}")
         url = await self._open_pr(plan.title, branch, body)
@@ -340,14 +351,18 @@ class Oficina:
         _, listing = await run(["git", "ls-files"], work)
         files = [f for f in listing.splitlines() if Path(f).suffix in ALLOWED_SUFFIXES and not f.startswith(".github/")]
         ask = (
-            f"Pedido do dono: {request}\n\nArquivos do projeto:\n" + "\n".join(files[:400]) +
-            f"\n\nQuais arquivos você precisa ler para fazer isso (até {MAX_READ_FILES})? "
+            f"Pedido do dono: {request}\n\nArquivos do projeto:\n"
+            + "\n".join(files[:400])
+            + f"\n\nQuais arquivos você precisa ler para fazer isso (até {MAX_READ_FILES})? "
             'Responda só com JSON: {"arquivos": ["caminho", ...]}'
         )
         with origem("oficina"):
             raw = await self.llm.complete(
                 [Message("system", self._system_prompt()), Message("user", ask)],
-                model=self.model, max_tokens=300, temperature=0.1, json_mode=True,
+                model=self.model,
+                max_tokens=300,
+                temperature=0.1,
+                json_mode=True,
             )
         wanted = parse_json_object(raw).get("arquivos", [])
         chosen = [f for f in wanted if isinstance(f, str) and f in files][:MAX_READ_FILES]

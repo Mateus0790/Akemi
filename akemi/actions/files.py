@@ -47,14 +47,58 @@ MAX_SCAN = 100_000  # entradas visitadas por pasta liberada ao procurar pelo nom
 GOOD_MATCH = 2.5  # nome exato: não precisa procurar na próxima pasta liberada
 
 TEXT_SUFFIXES = {
-    ".txt", ".md", ".rst", ".log", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".xml",
-    ".html", ".htm", ".css", ".py", ".js", ".jsx", ".ts", ".tsx", ".java", ".kt", ".c", ".h", ".cpp", ".hpp",
-    ".cs", ".go", ".rs", ".rb", ".php", ".lua", ".luau", ".sh", ".ps1", ".bat", ".sql", ".dart",
+    ".txt",
+    ".md",
+    ".rst",
+    ".log",
+    ".csv",
+    ".tsv",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".xml",
+    ".html",
+    ".htm",
+    ".css",
+    ".py",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".java",
+    ".kt",
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".cs",
+    ".go",
+    ".rs",
+    ".rb",
+    ".php",
+    ".lua",
+    ".luau",
+    ".sh",
+    ".ps1",
+    ".bat",
+    ".sql",
+    ".dart",
 }
 READABLE_SUFFIXES = TEXT_SUFFIXES | {".pdf", ".docx"}
 
 BLOCKED_DIRS = {
-    "node_modules", "venv", "env", "__pycache__", "appdata", "site-packages", "dist", "build", "target",
+    "node_modules",
+    "venv",
+    "env",
+    "__pycache__",
+    "appdata",
+    "site-packages",
+    "dist",
+    "build",
+    "target",
 }
 SENSITIVE_NAME = re.compile(
     r"senha|password|passwd|credencia|credential|secret|segredo|token|private.?key|id_rsa|wallet|carteira"
@@ -62,7 +106,9 @@ SENSITIVE_NAME = re.compile(
     re.I,
 )
 ROOT_ALIASES = {
-    "documentos": "documents", "meus documentos": "documents", "area de trabalho": "desktop",
+    "documentos": "documents",
+    "meus documentos": "documents",
+    "area de trabalho": "desktop",
     "transferencias": "downloads",
 }
 LEADING_WORDS = re.compile(r"^((o|a|os|as|meu|minha|esse|essa|este|esta|pasta|arquivo|documento|de|do|da)\s+)+")
@@ -260,9 +306,9 @@ class FileAnalyst:
             for folder, dirs, files in os.walk(root):
                 base = Path(folder)
                 depth = len(base.relative_to(root).parts)
-                dirs[:] = [] if depth >= MAX_DEPTH else [
-                    d for d in dirs if not is_blocked((base / d).relative_to(root))
-                ]
+                dirs[:] = (
+                    [] if depth >= MAX_DEPTH else [d for d in dirs if not is_blocked((base / d).relative_to(root))]
+                )
                 for name in [*dirs, *files]:
                     seen += 1
                     score = self._match(query, name) - depth / 100
@@ -359,7 +405,9 @@ class FileAnalyst:
         with origem("arquivos"):
             raw = await self.llm.complete(
                 [Message("system", system), Message("user", user)],
-                model=self.model, max_tokens=500, temperature=0.3,
+                model=self.model,
+                max_tokens=500,
+                temperature=0.3,
             )
         return parse_action_calls(raw)[0]  # nada que veio de arquivo vira ação
 
@@ -398,9 +446,7 @@ class FileAnalyst:
 
 # Pedidos claros nem passam pelo modelo: um modelo pequeno às vezes pede
 # esclarecimento, responde sem ler ou escolhe outra ação.
-_OPENING = (
-    r"^\s*(?:akemi[,.!\s]+)?(?:(?:por favor|pode|voc[eê] pode|vc pode|consegue|quero que voc[eê])[,\s]+)*"
-)
+_OPENING = r"^\s*(?:akemi[,.!\s]+)?(?:(?:por favor|pode|voc[eê] pode|vc pode|consegue|quero que voc[eê])[,\s]+)*"
 _REQUEST_RE = re.compile(
     _OPENING + r"(?:analis[ae]r?|l[eê]r?|leia|resum[ae]|resumir|d[aá] uma olhada|olh[ae])\b"
     r"(?:\s+(?:pra|para)\s+mim)?"
@@ -409,7 +455,9 @@ _REQUEST_RE = re.compile(
     r"\s*(?P<rest>.*)$",
     re.I | re.S,
 )
-_ASK_RE = re.compile(r"(?:^|\s+)e\s+(?:me\s+)?(?:diz|diga|fala|fale|conta|conte|explica|explique|v[eê])\b\s*(?P<ask>.*)$", re.I | re.S)
+_ASK_RE = re.compile(
+    r"(?:^|\s+)e\s+(?:me\s+)?(?:diz|diga|fala|fale|conta|conte|explica|explique|v[eê])\b\s*(?P<ask>.*)$", re.I | re.S
+)
 _TAIL_RE = re.compile(r"(?:[\s,]+(?:pra mim|para mim|por favor|a[ií]|agora))+$", re.I)
 _CANCEL_RE = re.compile(_OPENING + r"(?:para|pare|cancela|cancele)\s+(?:de analisar|a an[aá]lise)\b", re.I)
 
@@ -447,7 +495,8 @@ def register_file_actions(registry: ActionRegistry, analyst: FileAnalyst) -> Non
         return "Vou dar uma olhada, já te conto."
 
     @registry.register(
-        "cancelar_analise", "para a análise de arquivos em andamento",
+        "cancelar_analise",
+        "para a análise de arquivos em andamento",
         example=("para de analisar", "[[acao:cancelar_analise]]"),
     )
     def cancelar_analise() -> str:

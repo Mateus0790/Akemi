@@ -82,9 +82,7 @@ class AudioCapture:
         except OSError as exc:
             raise RuntimeError("WASAPI is not available on this system") from exc
 
-        default_speakers = audio.get_device_info_by_index(
-            wasapi_info["defaultOutputDevice"]
-        )
+        default_speakers = audio.get_device_info_by_index(wasapi_info["defaultOutputDevice"])
         if default_speakers.get("isLoopbackDevice"):
             return default_speakers
 
@@ -103,9 +101,7 @@ class AudioCapture:
         try:
             import pyaudiowpatch as pyaudio
         except ImportError as exc:
-            raise RuntimeError(
-                "PyAudioWPatch is required. Install with: pip install -e \".[audio]\""
-            ) from exc
+            raise RuntimeError('PyAudioWPatch is required. Install with: pip install -e ".[audio]"') from exc
 
         self._callback = callback
         self._pyaudio = pyaudio

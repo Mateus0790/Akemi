@@ -40,4 +40,3 @@ def test_batcher_rate_limit_and_user_cooldown():
     b2.flush(now=1000)
     b2.add(ChatMessage("x", "akemi outra pergunta?"))
     assert b2.flush(now=1005) is None  # cooldown por usuário
-

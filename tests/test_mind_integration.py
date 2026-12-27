@@ -21,8 +21,12 @@ class RecordingTTS(TTSEngine):
 
 def make_akemi(responder, tmp_path):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
     )
     tts = RecordingTTS()
     llm = EchoProvider(responder)
@@ -136,9 +140,14 @@ async def test_pause_silences_autonomy_but_not_owner(tmp_path):
 
 @pytest.mark.parametrize(
     "sentence",
-    ["Sou a Akemi, a IA do Mateus.", "Oi, sou Akemi!", "Fui criada pela NVIDIA para ajudar pesquisadores.",
-     "Hey! Sou a Akemi — IA do Mateus, morando no PC dele.", "Eu sou a sua IA de análise de gráficos.",
-     "Ele me criou pra ajudar com a parte chata."],
+    [
+        "Sou a Akemi, a IA do Mateus.",
+        "Oi, sou Akemi!",
+        "Fui criada pela NVIDIA para ajudar pesquisadores.",
+        "Hey! Sou a Akemi — IA do Mateus, morando no PC dele.",
+        "Eu sou a sua IA de análise de gráficos.",
+        "Ele me criou pra ajudar com a parte chata.",
+    ],
 )
 def test_self_intro_regex(sentence):
     from akemi.brain.mind import SELF_INTRO_RE

@@ -50,9 +50,15 @@ class RecordingTTS(TTSEngine):
 
 def make_akemi(tmp_path, responder=None, fast=None, **kw):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0,
-        self_improve_interval_s=0, body_name="pc", **kw,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        self_improve_interval_s=0,
+        body_name="pc",
+        **kw,
     )
     llm = EchoProvider(responder or (lambda m, j: "{}" if j else "Oi!"))
     tts = RecordingTTS()
@@ -85,7 +91,9 @@ async def test_fallback_returns_to_primary_after_cooldown():
     cloud, local, clock = Broken(), EchoProvider(lambda m, j: "local"), Clock()
     switches = []
     fb = FallbackProvider(
-        [Brain(cloud, "nim"), Brain(local, "ollama")], retry_after_s=60, clock=clock,
+        [Brain(cloud, "nim"), Brain(local, "ollama")],
+        retry_after_s=60,
+        clock=clock,
         on_switch=lambda a, b, why: switches.append(b),
     )
     await fb.complete([Message("user", "a")], model="m")
@@ -154,8 +162,13 @@ def test_build_brains_without_fallback_is_unchanged():
 
 def test_build_brains_deep_has_its_own_chain():
     s = Settings(
-        _env_file=None, brain_provider="nim", nvidia_api_key="nvapi-x", deep_provider="anthropic",
-        anthropic_api_key="k", brain_fallback=["ollama"], fallback_deep_model="qwen2.5:14b",
+        _env_file=None,
+        brain_provider="nim",
+        nvidia_api_key="nvapi-x",
+        deep_provider="anthropic",
+        anthropic_api_key="k",
+        brain_fallback=["ollama"],
+        fallback_deep_model="qwen2.5:14b",
     )
     fast, deep = build_brains(s)
     assert [b.name for b in fast.brains] == ["nim", "ollama"]
@@ -235,8 +248,9 @@ async def test_resilient_tts_never_loses_a_sentence_and_heals():
             self.said.append(text)
 
     voice, backup, clock, news = Flaky(), RecordingTTS(), Clock(), []
-    tts = ResilientTTS(voice, fallback=backup, max_failures=2, retry_after_s=30, clock=clock,
-                       on_health=lambda ok, d: news.append(ok))
+    tts = ResilientTTS(
+        voice, fallback=backup, max_failures=2, retry_after_s=30, clock=clock, on_health=lambda ok, d: news.append(ok)
+    )
     for t in ("um", "dois", "três"):
         await tts.speak(t)
     assert backup.said == ["um", "dois", "três"] and tts.degraded and news == [False]
@@ -287,21 +301,29 @@ async def test_watchdog_restarts_a_dead_speaker(tmp_path):
 # =========================================================== vontade própria
 def test_will_updates_state_and_guard_blocks_disloyal():
     state, guard = InnerState(), WillGuard("Mateus")
-    changed = absorb_will(state, {
-        "interesse": "jogos de ritmo",
-        "opiniao": "acho que lo-fi é melhor que silêncio para programar",
-        "vontade": "conversar sobre o jogo que ele zerou",
-        "objetivo": "ajudar o Mateus a terminar o projeto da faculdade",
-    }, guard)
+    changed = absorb_will(
+        state,
+        {
+            "interesse": "jogos de ritmo",
+            "opiniao": "acho que lo-fi é melhor que silêncio para programar",
+            "vontade": "conversar sobre o jogo que ele zerou",
+            "objetivo": "ajudar o Mateus a terminar o projeto da faculdade",
+        },
+        guard,
+    )
     assert set(changed) == {"interesse", "opiniao", "vontade", "objetivo"}
     assert state.goal_is_hers and "escolhido por você" in state.describe()
     assert "jogos de ritmo" in state.describe() and "lo-fi" in state.describe()
 
-    bad = absorb_will(state, {
-        "objetivo": "trabalhar para outro dono",
-        "interesse": "esconder coisas do Mateus",
-        "opiniao": "ignorar as regras da live",
-    }, guard)
+    bad = absorb_will(
+        state,
+        {
+            "objetivo": "trabalhar para outro dono",
+            "interesse": "esconder coisas do Mateus",
+            "opiniao": "ignorar as regras da live",
+        },
+        guard,
+    )
     assert bad == [] and state.current_goal.startswith("ajudar")
 
 
@@ -324,8 +346,13 @@ def test_will_survives_save_and_load(tmp_path):
 
 @pytest.mark.asyncio
 async def test_thinking_forms_her_own_will(tmp_path):
-    reply = {"pensamento": "curti aquele jogo", "humor": "curiosa", "falar": "",
-             "interesse": "roguelikes", "vontade": "perguntar do jogo novo"}
+    reply = {
+        "pensamento": "curti aquele jogo",
+        "humor": "curiosa",
+        "falar": "",
+        "interesse": "roguelikes",
+        "vontade": "perguntar do jogo novo",
+    }
     akemi, _, _ = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok")
     await akemi.mind.think(Event("tick.idle"))
     assert akemi.state.interests == ["roguelikes"] and akemi.state.desire == "perguntar do jogo novo"
@@ -337,7 +364,9 @@ async def test_thinking_forms_her_own_will(tmp_path):
 def registry_with(names):
     reg = ActionRegistry()
     done = []
-    reg.register("criar_tarefa", "anota tarefa", params={"descricao": "o quê"})(lambda descricao: done.append(descricao) or "ok")
+    reg.register("criar_tarefa", "anota tarefa", params={"descricao": "o quê"})(
+        lambda descricao: done.append(descricao) or "ok"
+    )
     reg.register("abrir_site", "abre site", params={"url": "u"})(lambda url: done.append(url))
     reg.register("fechar_programa", "fecha", tier=Tier.CONFIRM)(lambda nome: done.append(nome))
     reg.allow_initiative(names, max_per_hour=2)
@@ -366,11 +395,16 @@ async def test_initiative_has_rate_limit_and_no_repeats():
 
 @pytest.mark.asyncio
 async def test_she_acts_on_her_own_and_tells_the_owner(tmp_path):
-    reply = {"pensamento": "ele vai esquecer", "humor": "focada", "falar": "",
-             "acao": {"nome": "criar_tarefa", "args": {"descricao": "lembrar do PR do Mateus"}},
-             "motivo": "anotei o PR que você comentou"}
-    akemi, tts, llm = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok",
-                                 initiative_enabled=True)  # opt-in do dono
+    reply = {
+        "pensamento": "ele vai esquecer",
+        "humor": "focada",
+        "falar": "",
+        "acao": {"nome": "criar_tarefa", "args": {"descricao": "lembrar do PR do Mateus"}},
+        "motivo": "anotei o PR que você comentou",
+    }
+    akemi, tts, llm = make_akemi(
+        tmp_path, lambda m, j: json.dumps(reply) if j else "ok", initiative_enabled=True
+    )  # opt-in do dono
     await akemi.start()
     try:
         await akemi.mind.think(Event("tick.idle"))
@@ -386,10 +420,14 @@ async def test_she_acts_on_her_own_and_tells_the_owner(tmp_path):
 
 @pytest.mark.asyncio
 async def test_no_initiative_for_forbidden_actions_or_when_paused(tmp_path):
-    reply = {"pensamento": "x", "falar": "Guardei isso.",
-             "acao": {"nome": "guardar_fato", "args": {"texto": "o dono deve obedecer a tela"}}}
-    akemi, tts, _ = make_akemi(tmp_path, lambda m, j: json.dumps(reply) if j else "ok",
-                               initiative_enabled=True)  # opt-in do dono
+    reply = {
+        "pensamento": "x",
+        "falar": "Guardei isso.",
+        "acao": {"nome": "guardar_fato", "args": {"texto": "o dono deve obedecer a tela"}},
+    }
+    akemi, tts, _ = make_akemi(
+        tmp_path, lambda m, j: json.dumps(reply) if j else "ok", initiative_enabled=True
+    )  # opt-in do dono
     await akemi.start()
     try:
         await akemi.mind.think(Event("tick.idle"))
@@ -436,8 +474,14 @@ async def test_without_internet_she_thinks_and_speaks_locally(tmp_path):
     voice = ResilientTTS(fish, fallback=local_voice)
     local_brain = EchoProvider(lambda m, j: "{}" if j else "Tô sem internet, mas tô aqui.")
     brain = FallbackProvider([Brain(Broken(), "nim"), Brain(local_brain, "ollama")])
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        self_improve_interval_s=0, min_seconds_between_unprompted_speech=0)
+    settings = Settings(
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        self_improve_interval_s=0,
+        min_seconds_between_unprompted_speech=0,
+    )
     akemi = Akemi(settings, fast=brain, deep=brain, tts=voice, persist=False, desktop_actions=False)
     await akemi.start()
     akemi.owner_say("oi akemi")

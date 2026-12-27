@@ -16,8 +16,9 @@ from typing import Any
 class CallMirrorPlayer:
     """Embrulha o tocador normal; com ``mirror`` ligado, toca o mesmo áudio no cabo."""
 
-    def __init__(self, main: Any, call_device: str | int | None,
-                 make_player: Callable[[str | int | None], Any] | None = None) -> None:
+    def __init__(
+        self, main: Any, call_device: str | int | None, make_player: Callable[[str | int | None], Any] | None = None
+    ) -> None:
         self.main = main
         self.call_device = call_device
         self._make = make_player
@@ -45,8 +46,9 @@ class CallMirrorPlayer:
             self.error = str(exc)
             self.main.play(pcm16, sample_rate, channels, cancel)
             return
-        worker = threading.Thread(target=self._safe_play, args=(call, pcm16, sample_rate, channels, cancel),
-                                  daemon=True)
+        worker = threading.Thread(
+            target=self._safe_play, args=(call, pcm16, sample_rate, channels, cancel), daemon=True
+        )
         worker.start()
         self.main.play(pcm16, sample_rate, channels, cancel)
         worker.join()

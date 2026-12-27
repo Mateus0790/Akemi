@@ -51,12 +51,18 @@ def test_caches_and_other_files_do_not_count(tmp_path, keys):
     assert verify(root, keys=(public,)).status == OFICIAL
 
 
-@pytest.mark.parametrize("change,attr,name", [
-    (lambda r: (r / "brain" / "mind.py").write_text("def pensar():\n    return 'hackeada'\n"),
-     "changed", "brain/mind.py"),
-    (lambda r: (r / "brain" / "persona.yaml").unlink(), "missing", "brain/persona.yaml"),
-    (lambda r: (r / "brain" / "extra.py").write_text("import os\n"), "added", "brain/extra.py"),
-])
+@pytest.mark.parametrize(
+    "change,attr,name",
+    [
+        (
+            lambda r: (r / "brain" / "mind.py").write_text("def pensar():\n    return 'hackeada'\n"),
+            "changed",
+            "brain/mind.py",
+        ),
+        (lambda r: (r / "brain" / "persona.yaml").unlink(), "missing", "brain/persona.yaml"),
+        (lambda r: (r / "brain" / "extra.py").write_text("import os\n"), "added", "brain/extra.py"),
+    ],
+)
 def test_any_change_is_noticed(tmp_path, keys, change, attr, name):
     private, public = keys
     root = _package(tmp_path / "akemi")
@@ -162,7 +168,8 @@ def test_health_report_has_the_code_status(tmp_path):
     from akemi.core.config import Settings
     from akemi.core.orchestrator import Akemi
 
-    akemi = Akemi(Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path), persist=False,
-                  desktop_actions=False)
+    akemi = Akemi(
+        Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path), persist=False, desktop_actions=False
+    )
     assert akemi.health_report()["codigo"]["status"] == FONTE
     assert "código-fonte" in akemi.describe_health()

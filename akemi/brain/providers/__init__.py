@@ -45,19 +45,13 @@ def _build_provider_raw(name: str, settings: "Settings") -> LLMProvider:
     if name == "nim":
         if not settings.nvidia_api_key:
             raise ProviderError("NVIDIA_API_KEY não configurada (.env)")
-        return OpenAICompatibleProvider(
-            settings.nim_base_url, settings.nvidia_api_key, name="nim", timeout=t
-        )
+        return OpenAICompatibleProvider(settings.nim_base_url, settings.nvidia_api_key, name="nim", timeout=t)
     if name == "openai":
-        return OpenAICompatibleProvider(
-            settings.openai_base_url, settings.openai_api_key, name="openai", timeout=t
-        )
+        return OpenAICompatibleProvider(settings.openai_base_url, settings.openai_api_key, name="openai", timeout=t)
     if name == "ollama":
         return OpenAICompatibleProvider(settings.ollama_base_url, name="ollama", timeout=t)
     if name == "llamacpp":
-        return OpenAICompatibleProvider(
-            settings.llamacpp_base_url, name="llamacpp", timeout=t
-        )
+        return OpenAICompatibleProvider(settings.llamacpp_base_url, name="llamacpp", timeout=t)
     if name == "anthropic":
         return AnthropicProvider(settings.anthropic_api_key, timeout=t)
     if name == "echo":

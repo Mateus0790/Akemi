@@ -13,8 +13,7 @@ def _content(m: Message):
     if not m.images:
         return m.content
     return [
-        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img}}
-        for img in m.images
+        {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": img}} for img in m.images
     ] + [{"type": "text", "text": m.content}]
 
 
@@ -51,11 +50,9 @@ class AnthropicProvider(LLMProvider):
         system = "\n\n".join(m.content for m in messages if m.role == "system")
         if json_mode:
             system += "\n\nResponda somente com um objeto JSON válido."
-        convo = [
-            {"role": m.role, "content": _content(m)}
-            for m in messages
-            if m.role != "system"
-        ] or [{"role": "user", "content": "..."}]
+        convo = [{"role": m.role, "content": _content(m)} for m in messages if m.role != "system"] or [
+            {"role": "user", "content": "..."}
+        ]
         body = {
             "model": model,
             "max_tokens": max_tokens,

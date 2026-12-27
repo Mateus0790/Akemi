@@ -120,8 +120,7 @@ class ActionRegistry:
     def allow_initiative(self, names, max_per_hour: int = 6) -> None:
         """Define o que ela pode fazer por conta própria. Só ações FREE entram."""
         self.initiative = {
-            n for n in names
-            if (a := self._actions.get(n)) and a.tier == Tier.FREE and n not in self.never_initiative
+            n for n in names if (a := self._actions.get(n)) and a.tier == Tier.FREE and n not in self.never_initiative
         }
         self.initiative_max_per_hour = max(0, int(max_per_hour))
 
@@ -162,13 +161,13 @@ class ActionRegistry:
             "agendou algo sem escrever a tag correspondente.",
             "Ações disponíveis:",
         ]
-        shown = [a for a in self._actions.values()
-                 if a.tier != Tier.FORBIDDEN and (only is None or a.name in only)]
+        shown = [a for a in self._actions.values() if a.tier != Tier.FORBIDDEN and (only is None or a.name in only)]
         if any(a.summarize for a in shown):
-            lines.insert(-1,
+            lines.insert(
+                -1,
                 "Ações [app ...] usam outros aplicativos e devolvem um resultado que você recebe logo "
-                "depois para contar ao dono: escreva só uma frase curta (ex.: \"Deixa eu ver.\") e a tag, "
-                "sem inventar a resposta."
+                'depois para contar ao dono: escreva só uma frase curta (ex.: "Deixa eu ver.") e a tag, '
+                "sem inventar a resposta.",
             )
         for a in shown:
             ps = ", ".join(f"{k}: {v}" for k, v in a.params.items()) or "sem parâmetros"
@@ -276,8 +275,9 @@ class ActionRegistry:
         if call.name not in allowed or action.tier == Tier.FORBIDDEN:
             return ActionResult(call.name, "denied", "fora do que podem pedir")
         self._pending = PendingConfirmation(call)
-        return ActionResult(call.name, "pending_confirmation",
-                            f"{who}: {describe_call(call)}. Você deixa? Diz sim ou não.")
+        return ActionResult(
+            call.name, "pending_confirmation", f"{who}: {describe_call(call)}. Você deixa? Diz sim ou não."
+        )
 
     async def run_approved(self, call: ActionCall, trust: Trust) -> ActionResult:
         """Um passo que o dono já aprovou antes (ex.: rotina confirmada ao ser criada).

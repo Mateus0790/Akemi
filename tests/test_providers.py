@@ -31,9 +31,10 @@ async def test_openai_compatible_complete_and_json_fallback():
 
 @pytest.mark.asyncio
 async def test_openai_compatible_stream():
-    sse = "".join(
-        f"data: {json.dumps({'choices': [{'delta': {'content': c}}]})}\n\n" for c in ["Oi", ", ", "Mateus"]
-    ) + "data: [DONE]\n\n"
+    sse = (
+        "".join(f"data: {json.dumps({'choices': [{'delta': {'content': c}}]})}\n\n" for c in ["Oi", ", ", "Mateus"])
+        + "data: [DONE]\n\n"
+    )
     p = OpenAICompatibleProvider("https://x/v1", client=client(lambda r: httpx.Response(200, text=sse)))
     assert "".join([c async for c in p.stream(MSGS, model="m")]) == "Oi, Mateus"
 

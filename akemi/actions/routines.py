@@ -36,7 +36,9 @@ MAX_STEPS = 8
 MAX_PHRASE = 40
 # Ações que não entram numa rotina (evita rotina chamando rotina, ou mexendo nas próprias rotinas).
 NOT_IN_ROUTINES = frozenset({"criar_rotina", "apagar_rotina", "rodar_rotina", "listar_rotinas", "abrir_pr"})
-RUN_PREFIX = re.compile(r"^(?:(?:roda|rode|ativa|ative|executa|execute|faz|faca|liga|ligar)\s+)?(?:a\s+)?(?:rotina\s+)?")
+RUN_PREFIX = re.compile(
+    r"^(?:(?:roda|rode|ativa|ative|executa|execute|faz|faca|liga|ligar)\s+)?(?:a\s+)?(?:rotina\s+)?"
+)
 
 
 def key(text: str) -> str:
@@ -57,8 +59,12 @@ class Routine:
         return key(self.phrase)
 
     def to_json(self) -> dict[str, Any]:
-        return {"frase": self.phrase, "passos": [{"acao": s.name, "args": s.args} for s in self.steps],
-                "criada": self.created_at, "vezes": self.runs}
+        return {
+            "frase": self.phrase,
+            "passos": [{"acao": s.name, "args": s.args} for s in self.steps],
+            "criada": self.created_at,
+            "vezes": self.runs,
+        }
 
 
 describe_step = describe_call
@@ -189,8 +195,9 @@ class Routines:
         try:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_name(self.path.name + ".tmp")
-            tmp.write_text(json.dumps([r.to_json() for r in self.items.values()], ensure_ascii=False, indent=1),
-                           encoding="utf-8")
+            tmp.write_text(
+                json.dumps([r.to_json() for r in self.items.values()], ensure_ascii=False, indent=1), encoding="utf-8"
+            )
             os.replace(tmp, self.path)
         except OSError as exc:
             logger.warning("could not save routines", error=str(exc))
@@ -241,9 +248,11 @@ def register_routine_actions(registry: ActionRegistry, routines: Routines) -> No
         tier=Tier.CONFIRM,
         params={"frase": "a frase que dispara", "passos": "lista de ações"},
         confirm=ask,
-        example=("quando eu disser modo jogo, abre o Discord e baixa o volume pra 30",
-                 '[[acao:criar_rotina {"frase": "modo jogo", "passos": [{"acao": "abrir_programa", '
-                 '"args": {"nome": "Discord"}}, {"acao": "volume", "args": {"nivel": 30}}]}]]'),
+        example=(
+            "quando eu disser modo jogo, abre o Discord e baixa o volume pra 30",
+            '[[acao:criar_rotina {"frase": "modo jogo", "passos": [{"acao": "abrir_programa", '
+            '"args": {"nome": "Discord"}}, {"acao": "volume", "args": {"nivel": 30}}]}]]',
+        ),
     )
     def criar_rotina(frase: str, passos: Any) -> str:
         routine = routines.add(frase, routines.parse_steps(passos))

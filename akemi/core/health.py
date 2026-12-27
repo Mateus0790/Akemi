@@ -62,11 +62,15 @@ class Health:
             comp.ok, comp.since = ok, time.time()
             (logger.info if ok else logger.warning)("health changed", part=name, ok=ok, detail=comp.detail)
             if self.bus is not None:
-                self.bus.publish(Event(
-                    "health.changed",
-                    {"parte": name, "nome": comp.label, "ok": ok, "detalhe": comp.detail},
-                    source="health", trust=Trust.SYSTEM, priority=Priority.LOW,
-                ))
+                self.bus.publish(
+                    Event(
+                        "health.changed",
+                        {"parte": name, "nome": comp.label, "ok": ok, "detalhe": comp.detail},
+                        source="health",
+                        trust=Trust.SYSTEM,
+                        priority=Priority.LOW,
+                    )
+                )
         return changed
 
     @property

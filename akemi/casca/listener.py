@@ -79,16 +79,27 @@ class CascaListener:
         status = 400
         try:
             status = await asyncio.wait_for(self._read(reader), READ_TIMEOUT_S)
-        except (asyncio.TimeoutError, asyncio.LimitOverrunError, asyncio.IncompleteReadError,
-                ValueError, ConnectionError):
+        except (
+            asyncio.TimeoutError,
+            asyncio.LimitOverrunError,
+            asyncio.IncompleteReadError,
+            ValueError,
+            ConnectionError,
+        ):
             status = 400
         except Exception:  # nunca derruba o servidor
             logger.exception("casca request failed")
             status = 500
         if status != 204:
             self.rejected += 1
-        reason = {204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found",
-                  413: "Payload Too Large", 500: "Internal Server Error"}.get(status, "Error")
+        reason = {
+            204: "No Content",
+            400: "Bad Request",
+            403: "Forbidden",
+            404: "Not Found",
+            413: "Payload Too Large",
+            500: "Internal Server Error",
+        }.get(status, "Error")
         try:
             writer.write(f"HTTP/1.1 {status} {reason}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode())
             await writer.drain()

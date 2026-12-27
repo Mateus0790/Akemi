@@ -7,18 +7,36 @@ import pytest
 from akemi.core.events import Event, Trust
 from akemi.games.arcade import Arcade, which_game
 from akemi.games.games import (
-    GuessNumber, Hangman, RockPaperScissors, TicTacToe, guess_in, number_in, parse_cell, winner_of,
+    GuessNumber,
+    Hangman,
+    RockPaperScissors,
+    TicTacToe,
+    guess_in,
+    number_in,
+    parse_cell,
+    winner_of,
 )
 
 OWNER = Event("owner.message", trust=Trust.OWNER)
 
 
 # ------------------------------------------------------------------ velha
-@pytest.mark.parametrize("text, cell", [
-    ("5", 4), ("no 1", 0), ("cinco", 4), ("nove", 8), ("centro", 4), ("meio", 4),
-    ("canto de cima à esquerda", 0), ("em cima no meio", 1), ("canto de baixo direito", 8),
-    ("meio de baixo", 7), ("na esquerda", 3),
-])
+@pytest.mark.parametrize(
+    "text, cell",
+    [
+        ("5", 4),
+        ("no 1", 0),
+        ("cinco", 4),
+        ("nove", 8),
+        ("centro", 4),
+        ("meio", 4),
+        ("canto de cima à esquerda", 0),
+        ("em cima no meio", 1),
+        ("canto de baixo direito", 8),
+        ("meio de baixo", 7),
+        ("na esquerda", 3),
+    ],
+)
 def test_parse_cell(text, cell):
     assert parse_cell(text) == cell
 
@@ -79,11 +97,21 @@ def test_rock_paper_scissors_best_of_three():
 
 
 # ------------------------------------------------------------------ forca
-@pytest.mark.parametrize("text, guess", [
-    ("a", ("letra", "a")), ("A.", ("letra", "a")), ("letra e", ("letra", "e")), ("é a letra erre", ("letra", "r")),
-    ("efe", ("letra", "f")), ("banana", ("palavra", "banana")), ("é banana", ("palavra", "banana")),
-    ("a palavra é jacaré", ("palavra", "jacare")), ("que difícil", None), ("letra nada", None),
-])
+@pytest.mark.parametrize(
+    "text, guess",
+    [
+        ("a", ("letra", "a")),
+        ("A.", ("letra", "a")),
+        ("letra e", ("letra", "e")),
+        ("é a letra erre", ("letra", "r")),
+        ("efe", ("letra", "f")),
+        ("banana", ("palavra", "banana")),
+        ("é banana", ("palavra", "banana")),
+        ("a palavra é jacaré", ("palavra", "jacare")),
+        ("que difícil", None),
+        ("letra nada", None),
+    ],
+)
 def test_guess_in(text, guess):
     assert guess_in(text) == guess
 
@@ -132,10 +160,15 @@ def test_guess_number():
 
 
 # ----------------------------------------------------------------- arcade
-@pytest.mark.parametrize("text, game", [
-    ("vamos jogar jogo da velha", "velha"), ("bora jogar forca", "forca"),
-    ("joga pedra papel e tesoura comigo", "pedra"), ("quero jogar adivinhação", "adivinhacao"),
-])
+@pytest.mark.parametrize(
+    "text, game",
+    [
+        ("vamos jogar jogo da velha", "velha"),
+        ("bora jogar forca", "forca"),
+        ("joga pedra papel e tesoura comigo", "pedra"),
+        ("quero jogar adivinhação", "adivinhacao"),
+    ],
+)
 def test_which_game(text, game):
     assert which_game(text) == game
 
@@ -171,10 +204,12 @@ async def test_she_plays_through_the_mind_without_the_model(tmp_path):
 
     said, boards = [], []
     llm = EchoProvider(lambda m, j: "o modelo não devia falar aqui")
-    settings = Settings(_env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-                        self_improve_interval_s=0)
-    akemi = Akemi(settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False,
-                  desktop_actions=False)
+    settings = Settings(
+        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0, self_improve_interval_s=0
+    )
+    akemi = Akemi(
+        settings, fast=llm, deep=llm, tts=ConsoleTTS(printer=said.append), persist=False, desktop_actions=False
+    )
     akemi.bus.subscribe("jogo.tabuleiro", lambda e: boards.append(e.text))
     await akemi.start()
     try:

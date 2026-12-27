@@ -72,7 +72,9 @@ def _good_window(win: Rect, work: Rect, w: int, h: int) -> bool:
     return not covers
 
 
-def step_towards(current: tuple[int, int], target: tuple[int, int], *, teleport_px: int = 450) -> tuple[tuple[int, int], bool]:
+def step_towards(
+    current: tuple[int, int], target: tuple[int, int], *, teleport_px: int = 450
+) -> tuple[tuple[int, int], bool]:
     """Um passo até o lugar novo. Longe demais, ela "teleporta" (com uma falhada)."""
     cx, cy = current
     tx, ty = target

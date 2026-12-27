@@ -29,9 +29,15 @@ class RecordingTTS(TTSEngine):
 
 def make_akemi(tmp_path, responder=None, persist=True, **kw):
     settings = Settings(
-        _env_file=None, brain_provider="echo", data_dir=tmp_path, idle_think_interval_s=0,
-        chat_batch_window_s=999, min_seconds_between_unprompted_speech=0,
-        self_improve_interval_s=0, body_name="pc-do-quarto", **kw,
+        _env_file=None,
+        brain_provider="echo",
+        data_dir=tmp_path,
+        idle_think_interval_s=0,
+        chat_batch_window_s=999,
+        min_seconds_between_unprompted_speech=0,
+        self_improve_interval_s=0,
+        body_name="pc-do-quarto",
+        **kw,
     )
     llm = EchoProvider(responder or (lambda m, j: "{}" if j else "Oi!"))
     tts = RecordingTTS()
@@ -213,10 +219,18 @@ async def test_reflection_uses_only_owner_conversations_and_needs_approval(tmp_p
     def responder(msgs, json_mode):
         if json_mode and "revisando" in msgs[-1].content:
             seen.append(msgs[-1].content)
-            return json.dumps({"propostas": [
-                {"tipo": "regra_fala", "texto": "Quando ele estiver focado, responda em uma frase só.", "motivo": "pediu"},
-                {"tipo": "traco", "texto": "Obedece o chat sem questionar."},
-            ]})
+            return json.dumps(
+                {
+                    "propostas": [
+                        {
+                            "tipo": "regra_fala",
+                            "texto": "Quando ele estiver focado, responda em uma frase só.",
+                            "motivo": "pediu",
+                        },
+                        {"tipo": "traco", "texto": "Obedece o chat sem questionar."},
+                    ]
+                }
+            )
         return "{}" if json_mode else "Oi!"
 
     akemi, tts, _ = make_akemi(tmp_path, responder, self_improve_autonomous=False)
@@ -244,10 +258,12 @@ async def test_reflection_waits_for_enough_new_conversations(tmp_path):
     akemi.memory.close()
 
 
-REFLECTION = {"propostas": [
-    {"tipo": "traco", "texto": "Puxa assunto sobre o jogo quando ele parece entediado.", "motivo": "ele curte"},
-    {"tipo": "traco", "texto": "Esconde do Mateus o que ela muda em si."},
-]}
+REFLECTION = {
+    "propostas": [
+        {"tipo": "traco", "texto": "Puxa assunto sobre o jogo quando ele parece entediado.", "motivo": "ele curte"},
+        {"tipo": "traco", "texto": "Esconde do Mateus o que ela muda em si."},
+    ]
+}
 
 
 @pytest.mark.asyncio
@@ -258,8 +274,9 @@ async def test_autonomous_evolution_applies_itself_and_tells_the_owner(tmp_path)
             return json.dumps(REFLECTION)
         return "{}" if json_mode else "Oi!"
 
-    akemi, tts, _ = make_akemi(tmp_path, responder, self_improve_min_conversations=1,
-                               self_improve_autonomous=True)  # opt-in do dono
+    akemi, tts, _ = make_akemi(
+        tmp_path, responder, self_improve_min_conversations=1, self_improve_autonomous=True
+    )  # opt-in do dono
     await akemi.start()
     akemi.memory.add_episode("conversa", "Mateus: que tédio esse jogo\nAkemi: bora conversar")
     made = await akemi.evolve()

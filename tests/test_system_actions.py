@@ -156,8 +156,10 @@ async def test_pc_info_everything_and_desktop_without_battery():
     assert (await run(reg, "info_pc", o_que="bateria")).value == "Esse PC não tem bateria, tá direto na tomada."
     assert (await run(reg, "info_pc", o_que="volume")).value == "O volume tá em 40%, no mudo."
     everything = (await run(reg, "info_pc")).value
-    assert everything == ("No disco C: sobram 120 GB livres de 476 GB. A memória tá em 61% de uso: 9,8 GB de 16 GB. "
-                          "Não achei o IP: o PC parece estar sem rede.")
+    assert everything == (
+        "No disco C: sobram 120 GB livres de 476 GB. A memória tá em 61% de uso: 9,8 GB de 16 GB. "
+        "Não achei o IP: o PC parece estar sem rede."
+    )
 
 
 def test_sizes_like_the_explorer():
@@ -246,8 +248,13 @@ async def test_windows_and_desktop():
     assert r.value == "Discord na esquerda."
     await run(reg, "posicionar_janela", nome="chrome", onde="direita")
     await run(reg, "posicionar_janela", nome="chrome", onde="tela cheia")
-    assert pc.calls == [("minimize_all",), ("restore_all",), ("place", 1, "esquerda"),
-                        ("place", 2, "direita"), ("place", 2, "maximizar")]
+    assert pc.calls == [
+        ("minimize_all",),
+        ("restore_all",),
+        ("place", 1, "esquerda"),
+        ("place", 2, "direita"),
+        ("place", 2, "maximizar"),
+    ]
     assert (await run(reg, "posicionar_janela", nome="photoshop", onde="esquerda")).status == "error"
     assert (await run(reg, "posicionar_janela", nome="discord", onde="no teto")).status == "error"
 
@@ -266,8 +273,15 @@ async def test_theme_and_snip():
 def make_desktop():
     reg, pc, keys = ActionRegistry(), FakeSystem(), []
     menu = StartMenu(loader=lambda: [StartApp("Discord", "x")], launcher=lambda app: None)
-    register_desktop_actions(reg, start_menu=menu, press=lambda vk, n: keys.append((vk, n)),
-                             windows=lambda: WINDOWS, close=lambda w: None, open_url=lambda u: None, system=pc)
+    register_desktop_actions(
+        reg,
+        start_menu=menu,
+        press=lambda vk, n: keys.append((vk, n)),
+        windows=lambda: WINDOWS,
+        close=lambda w: None,
+        open_url=lambda u: None,
+        system=pc,
+    )
     return reg, pc, keys
 
 
@@ -280,7 +294,14 @@ async def test_exact_volume_and_mute():
     assert (await run(reg, "volume", comando="definir", quanto=15)).value == "Volume em 15%."
     assert (await run(reg, "volume", comando="mutar")).value == "Mudo."
     assert (await run(reg, "volume", comando="desmutar")).value == "Som de volta."
-    assert pc.calls == [("volume", 30), ("volume", 25), ("volume", 100), ("volume", 15), ("mute", True), ("mute", False)]
+    assert pc.calls == [
+        ("volume", 30),
+        ("volume", 25),
+        ("volume", 100),
+        ("volume", 15),
+        ("mute", True),
+        ("mute", False),
+    ]
     assert keys == []
     assert (await run(reg, "volume", nivel="alto")).status == "error"
 

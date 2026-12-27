@@ -35,8 +35,14 @@ logger = structlog.get_logger()
 
 # Ações daqui que o núcleo encaminha ao corpo (entram em ``PC_ACTIONS``).
 SYSTEM_ACTIONS = (
-    "configuracoes", "info_pc", "energia", "cancelar_desligamento",
-    "janelas", "posicionar_janela", "tema", "recortar_tela",
+    "configuracoes",
+    "info_pc",
+    "energia",
+    "cancelar_desligamento",
+    "janelas",
+    "posicionar_janela",
+    "tema",
+    "recortar_tela",
 )
 MAX_SHUTDOWN_MIN = 24 * 60
 
@@ -135,7 +141,12 @@ def _guid(text: str) -> Any:
 
 
 class _RECT(ctypes.Structure):
-    _fields_ = [("left", ctypes.c_int32), ("top", ctypes.c_int32), ("right", ctypes.c_int32), ("bottom", ctypes.c_int32)]
+    _fields_ = [
+        ("left", ctypes.c_int32),
+        ("top", ctypes.c_int32),
+        ("right", ctypes.c_int32),
+        ("bottom", ctypes.c_int32),
+    ]
 
 
 class _MONITORINFO(ctypes.Structure):
@@ -144,17 +155,25 @@ class _MONITORINFO(ctypes.Structure):
 
 class _POWER_STATUS(ctypes.Structure):
     _fields_ = [
-        ("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte), ("BatteryLifePercent", ctypes.c_ubyte),
-        ("SystemStatusFlag", ctypes.c_ubyte), ("BatteryLifeTime", ctypes.c_uint32), ("BatteryFullLifeTime", ctypes.c_uint32),
+        ("ACLineStatus", ctypes.c_ubyte),
+        ("BatteryFlag", ctypes.c_ubyte),
+        ("BatteryLifePercent", ctypes.c_ubyte),
+        ("SystemStatusFlag", ctypes.c_ubyte),
+        ("BatteryLifeTime", ctypes.c_uint32),
+        ("BatteryFullLifeTime", ctypes.c_uint32),
     ]
 
 
 class _MEMORYSTATUSEX(ctypes.Structure):
     _fields_ = [
-        ("dwLength", ctypes.c_uint32), ("dwMemoryLoad", ctypes.c_uint32),
-        ("ullTotalPhys", ctypes.c_uint64), ("ullAvailPhys", ctypes.c_uint64),
-        ("ullTotalPageFile", ctypes.c_uint64), ("ullAvailPageFile", ctypes.c_uint64),
-        ("ullTotalVirtual", ctypes.c_uint64), ("ullAvailVirtual", ctypes.c_uint64),
+        ("dwLength", ctypes.c_uint32),
+        ("dwMemoryLoad", ctypes.c_uint32),
+        ("ullTotalPhys", ctypes.c_uint64),
+        ("ullAvailPhys", ctypes.c_uint64),
+        ("ullTotalPageFile", ctypes.c_uint64),
+        ("ullAvailPageFile", ctypes.c_uint64),
+        ("ullTotalVirtual", ctypes.c_uint64),
+        ("ullAvailVirtual", ctypes.c_uint64),
         ("ullAvailExtendedVirtual", ctypes.c_uint64),
     ]
 
@@ -175,8 +194,13 @@ class _EndpointVolume:
         self._held: list[ctypes.c_void_p] = []
         try:
             enum = ctypes.c_void_p()
-            hr = ole32.CoCreateInstance(ctypes.byref(_guid(self.CLSID_ENUMERATOR)), None, self.CLSCTX_ALL,
-                                        ctypes.byref(_guid(self.IID_ENUMERATOR)), ctypes.byref(enum))
+            hr = ole32.CoCreateInstance(
+                ctypes.byref(_guid(self.CLSID_ENUMERATOR)),
+                None,
+                self.CLSCTX_ALL,
+                ctypes.byref(_guid(self.IID_ENUMERATOR)),
+                ctypes.byref(enum),
+            )
             if hr < 0 or not enum:
                 raise OSError(f"Core Audio indisponível (0x{hr & 0xFFFFFFFF:08X})")
             self._held.append(enum)
@@ -186,9 +210,9 @@ class _EndpointVolume:
             self._held.append(device)
             volume = ctypes.c_void_p()
             # IMMDevice::Activate(IID_IAudioEndpointVolume, CLSCTX_ALL, NULL, &volume)
-            self._call(device, 3, ctypes.POINTER(_GUID), ctypes.c_uint32, ctypes.c_void_p,
-                       ctypes.POINTER(ctypes.c_void_p))(ctypes.byref(_guid(self.IID_VOLUME)), self.CLSCTX_ALL,
-                                                        None, ctypes.byref(volume))
+            self._call(
+                device, 3, ctypes.POINTER(_GUID), ctypes.c_uint32, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)
+            )(ctypes.byref(_guid(self.IID_VOLUME)), self.CLSCTX_ALL, None, ctypes.byref(volume))
             self._held.append(volume)
             self.volume = volume
         except BaseException:
@@ -210,7 +234,8 @@ class _EndpointVolume:
         return ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p)))[0]
 
     def _call(self, obj: ctypes.c_void_p, index: int, *argtypes: Any) -> Callable[..., Any]:
-        method = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *argtypes)(self._vtable(obj)[index])  # type: ignore[attr-defined]
+        factory = ctypes.WINFUNCTYPE(ctypes.HRESULT, ctypes.c_void_p, *argtypes)
+        method = factory(self._vtable(obj)[index])  # type: ignore[attr-defined]
         return lambda *args: method(obj, *args)
 
     # IAudioEndpointVolume: 7 SetMasterVolumeLevelScalar, 9 GetMasterVolumeLevelScalar, 14 SetMute, 15 GetMute
@@ -238,7 +263,9 @@ class _EndpointVolume:
 def _powershell(command: str, timeout: float = 20) -> str:
     out = subprocess.run(  # noqa: S603
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", command],  # noqa: S607
-        capture_output=True, timeout=timeout, check=False,
+        capture_output=True,
+        timeout=timeout,
+        check=False,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
     if out.returncode != 0:
@@ -294,8 +321,9 @@ class WindowsSystem(System):
 
     def shutdown(self, restart: bool) -> None:
         # Sem /t: o "/f" (fechar tudo sem salvar) só vem junto com /t maior que 0.
-        result = subprocess.run(["shutdown", "/r" if restart else "/s", "/t", "0"],  # noqa: S603, S607
-                                capture_output=True, check=False)
+        result = subprocess.run(
+            ["shutdown", "/r" if restart else "/s", "/t", "0"], capture_output=True, check=False  # noqa: S603, S607
+        )
         if result.returncode != 0:
             raise OSError(result.stderr.decode("utf-8", "replace").strip()[:200] or "o Windows recusou")
 
@@ -328,12 +356,20 @@ class WindowsSystem(System):
             info = _MONITORINFO()
             info.cbSize = ctypes.sizeof(info)
             _fn(user32, "GetMonitorInfoW", ctypes.c_int, ctypes.c_void_p, ctypes.POINTER(_MONITORINFO))(
-                monitor, ctypes.byref(info))
+                monitor, ctypes.byref(info)
+            )
             work = info.rcWork
             outer, frame = _RECT(), _RECT()
             _fn(user32, "GetWindowRect", ctypes.c_int, HWND, ctypes.POINTER(_RECT))(h, ctypes.byref(outer))
-            dwm = _fn(ctypes.windll.dwmapi, "DwmGetWindowAttribute", ctypes.c_long,  # type: ignore[attr-defined]
-                      HWND, ctypes.c_uint32, ctypes.POINTER(_RECT), ctypes.c_uint32)
+            dwm = _fn(
+                ctypes.windll.dwmapi,
+                "DwmGetWindowAttribute",
+                ctypes.c_long,  # type: ignore[attr-defined]
+                HWND,
+                ctypes.c_uint32,
+                ctypes.POINTER(_RECT),
+                ctypes.c_uint32,
+            )
             if dwm(h, 9, ctypes.byref(frame), ctypes.sizeof(frame)) != 0:  # DWMWA_EXTENDED_FRAME_BOUNDS
                 frame = outer
             # A janela tem bordas invisíveis: a parte visível é que encosta na metade da tela.
@@ -342,8 +378,18 @@ class WindowsSystem(System):
             width = work.right - work.left
             half = width // 2
             x, w = (work.left, half) if where == "esquerda" else (work.left + half, width - half)
-            set_pos = _fn(user32, "SetWindowPos", ctypes.c_int, HWND, HWND, ctypes.c_int, ctypes.c_int,
-                          ctypes.c_int, ctypes.c_int, ctypes.c_uint32)
+            set_pos = _fn(
+                user32,
+                "SetWindowPos",
+                ctypes.c_int,
+                HWND,
+                HWND,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_int,
+                ctypes.c_uint32,
+            )
             if not set_pos(h, None, x - bl, work.top - bt, w + bl + br, work.bottom - work.top + bt + bb, 0x0040):
                 raise OSError("o Windows não deixou mover a janela")
             _fn(user32, "SetForegroundWindow", ctypes.c_int, HWND)(h)
@@ -359,9 +405,18 @@ class WindowsSystem(System):
             for name in ("AppsUseLightTheme", "SystemUsesLightTheme"):
                 winreg.SetValueEx(key, name, 0, winreg.REG_DWORD, 0 if dark else 1)
         # Avisa as janelas abertas para mudarem na hora (WM_SETTINGCHANGE "ImmersiveColorSet").
-        send = _fn(ctypes.windll.user32, "SendMessageTimeoutW", ctypes.c_ssize_t, ctypes.c_void_p,  # type: ignore[attr-defined]
-                   ctypes.c_uint32, ctypes.c_size_t, ctypes.c_wchar_p, ctypes.c_uint32, ctypes.c_uint32,
-                   ctypes.POINTER(ctypes.c_size_t))
+        send = _fn(
+            ctypes.windll.user32,
+            "SendMessageTimeoutW",
+            ctypes.c_ssize_t,
+            ctypes.c_void_p,  # type: ignore[attr-defined]
+            ctypes.c_uint32,
+            ctypes.c_size_t,
+            ctypes.c_wchar_p,
+            ctypes.c_uint32,
+            ctypes.c_uint32,
+            ctypes.POINTER(ctypes.c_size_t),
+        )
         send(ctypes.c_void_p(0xFFFF), 0x001A, 0, "ImmersiveColorSet", 0x0002, 3000, ctypes.byref(ctypes.c_size_t()))
 
 
@@ -372,10 +427,15 @@ def default_system() -> System:
 # ------------------------------------------------- páginas das Configurações
 # (padrão, endereço, como ela fala). Os mais específicos primeiro.
 SETTINGS_PAGES: list[tuple[re.Pattern[str], str, str]] = [
-    (re.compile(p), uri, label) for p, uri, label in [
+    (re.compile(p), uri, label)
+    for p, uri, label in [
         (r"bluetooth", "ms-settings:bluetooth", "as configurações de Bluetooth"),
         (r"mixer|volume (?:dos|de cada|por) (?:app|programa)", "ms-settings:apps-volume", "o mixer de volume"),
-        (r"\bsom\b|audio|alto.?falante|\bfones?\b|microfone|saida de som", "ms-settings:sound", "as configurações de som"),
+        (
+            r"\bsom\b|audio|alto.?falante|\bfones?\b|microfone|saida de som",
+            "ms-settings:sound",
+            "as configurações de som",
+        ),
         (r"modo aviao|\baviao\b", "ms-settings:network-airplanemode", "o modo avião"),
         (r"wi.?fi|wireless", "ms-settings:network-wifi", "as configurações de Wi-Fi"),
         (r"\bvpn\b", "ms-settings:network-vpn", "as configurações de VPN"),
@@ -514,22 +574,28 @@ def register_system_actions(
             logger.exception("power action failed", action=what)
 
     @registry.register(
-        "configuracoes", "abre uma página das Configurações do Windows",
+        "configuracoes",
+        "abre uma página das Configurações do Windows",
         example=("abre as configurações de bluetooth", '[[acao:configuracoes {"pagina": "bluetooth"}]]'),
-        params={"pagina": "qual: bluetooth, som, wifi, rede, windows update, tela, notificações, mouse, "
-                          "bateria, energia, plano de fundo, armazenamento, aplicativos, impressoras..."},
+        params={
+            "pagina": "qual: bluetooth, som, wifi, rede, windows update, tela, notificações, mouse, "
+            "bateria, energia, plano de fundo, armazenamento, aplicativos, impressoras..."
+        },
     )
     def configuracoes(pagina: str = "") -> str:
         found = find_settings_page(pagina) if pagina.strip() else None
         if found is None:
             system.open_uri("ms-settings:")
-            return "Não sei qual página é essa, abri as Configurações." if pagina.strip() else "Abrindo as Configurações."
+            return (
+                "Não sei qual página é essa, abri as Configurações." if pagina.strip() else "Abrindo as Configurações."
+            )
         uri, label = found
         system.open_uri(uri)
         return f"Abrindo {label}."
 
     @registry.register(
-        "info_pc", "diz como está o PC: bateria, espaço no disco, memória RAM, IP na rede ou volume",
+        "info_pc",
+        "diz como está o PC: bateria, espaço no disco, memória RAM, IP na rede ou volume",
         speak_result=True,
         example=("quanto de bateria tem?", '[[acao:info_pc {"o_que": "bateria"}]]'),
         params={"o_que": "bateria, disco, memoria, ip, volume ou tudo"},
@@ -560,10 +626,15 @@ def register_system_actions(
         return " ".join(parts)
 
     @registry.register(
-        "energia", "bloqueia, suspende, desliga ou reinicia o PC", tier=Tier.CONFIRM, confirm=power_question,
+        "energia",
+        "bloqueia, suspende, desliga ou reinicia o PC",
+        tier=Tier.CONFIRM,
+        confirm=power_question,
         example=("desliga o PC daqui a uma hora", '[[acao:energia {"acao": "desligar", "minutos": 60}]]'),
-        params={"acao": "bloquear, suspender, desligar ou reiniciar",
-                "minutos": "só para desligar/reiniciar: daqui a quantos minutos (padrão: agora)"},
+        params={
+            "acao": "bloquear, suspender, desligar ou reiniciar",
+            "minutos": "só para desligar/reiniciar: daqui a quantos minutos (padrão: agora)",
+        },
     )
     async def energia(acao: str, minutos: int | str = 0) -> str:
         kind = power_kind(acao)
@@ -583,7 +654,8 @@ def register_system_actions(
         return f"{verb} o PC {say_minutes(minutes)}. Se mudar de ideia, fala 'cancela o desligamento'."
 
     @registry.register(
-        "cancelar_desligamento", "cancela o desligamento ou reinício marcado",
+        "cancelar_desligamento",
+        "cancela o desligamento ou reinício marcado",
         example=("cancela o desligamento", "[[acao:cancelar_desligamento]]"),
     )
     async def cancelar_desligamento() -> str:
@@ -600,7 +672,8 @@ def register_system_actions(
         return "Não tinha nenhum desligamento marcado."
 
     @registry.register(
-        "janelas", "minimiza todas as janelas (mostra a área de trabalho) ou traz todas de volta",
+        "janelas",
+        "minimiza todas as janelas (mostra a área de trabalho) ou traz todas de volta",
         example=("minimiza tudo", '[[acao:janelas {"comando": "minimizar"}]]'),
         params={"comando": "minimizar ou restaurar"},
     )
@@ -612,8 +685,8 @@ def register_system_actions(
         return "Pronto, área de trabalho limpa."
 
     @registry.register(
-        "posicionar_janela", "coloca a janela de um programa na metade esquerda ou direita da tela, "
-        "ou maximiza, minimiza ou restaura",
+        "posicionar_janela",
+        "coloca a janela de um programa na metade esquerda ou direita da tela, " "ou maximiza, minimiza ou restaura",
         example=("põe o Discord na esquerda", '[[acao:posicionar_janela {"nome": "Discord", "onde": "esquerda"}]]'),
         params={"nome": "nome do programa", "onde": "esquerda, direita, maximizar, minimizar ou restaurar"},
     )
@@ -626,12 +699,18 @@ def register_system_actions(
         if window is None:
             raise ValueError(f"não achei {nome} aberto")
         await asyncio.to_thread(system.place_window, window.hwnd, where)
-        done = {"esquerda": "na esquerda", "direita": "na direita", "maximizar": "maximizado",
-                "minimizar": "minimizado", "restaurar": "restaurado"}[where]
+        done = {
+            "esquerda": "na esquerda",
+            "direita": "na direita",
+            "maximizar": "maximizado",
+            "minimizar": "minimizado",
+            "restaurar": "restaurado",
+        }[where]
         return f"{nome.strip()} {done}."
 
     @registry.register(
-        "tema", "deixa o Windows no modo escuro ou claro",
+        "tema",
+        "deixa o Windows no modo escuro ou claro",
         example=("coloca o modo escuro", '[[acao:tema {"modo": "escuro"}]]'),
         params={"modo": "escuro ou claro"},
     )
@@ -647,7 +726,8 @@ def register_system_actions(
         return "Modo escuro ligado." if dark else "Modo claro ligado."
 
     @registry.register(
-        "recortar_tela", "abre o recorte de tela do Windows para ele selecionar uma área",
+        "recortar_tela",
+        "abre o recorte de tela do Windows para ele selecionar uma área",
         example=("recorta uma parte da tela", "[[acao:recortar_tela]]"),
     )
     def recortar_tela() -> str:
@@ -656,8 +736,10 @@ def register_system_actions(
 
 
 _PLACES = (
-    ("esquerda", ("esq", "left")), ("direita", ("dir", "right")),
-    ("maximizar", ("max", "tela cheia", "tela inteira", "grande")), ("minimizar", ("min", "esconde")),
+    ("esquerda", ("esq", "left")),
+    ("direita", ("dir", "right")),
+    ("maximizar", ("max", "tela cheia", "tela inteira", "grande")),
+    ("minimizar", ("min", "esconde")),
     ("restaurar", ("rest", "normal", "volta")),
 )
 

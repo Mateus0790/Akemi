@@ -19,9 +19,7 @@ class Settings(BaseSettings):
     maiúsculas (ex.: ``FAST_MODEL``) ou do arquivo ``.env``.
     """
 
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     # --- Cérebro: dois modelos (rápido para triagem/respostas curtas,
     # profundo para planejar e conversas complexas) ---
@@ -96,7 +94,11 @@ class Settings(BaseSettings):
     # dono ligar (INITIATIVE_ENABLED=true ou pelo painel).
     initiative_enabled: bool = False
     initiative_actions: list[str] = [
-        "criar_tarefa", "concluir_tarefa", "lembrete", "midia", "volume",
+        "criar_tarefa",
+        "concluir_tarefa",
+        "lembrete",
+        "midia",
+        "volume",
     ]
     initiative_max_per_hour: int = 6
     chat_batch_window_s: float = 6.0

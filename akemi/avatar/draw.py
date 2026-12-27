@@ -127,13 +127,38 @@ class Painter:
         self.c.create_polygon(*self.pts(coords, dy), **kw)
 
     def line(self, coords: list[tuple[float, float]], dy: float = 0.0, width: float = 2, **kw) -> None:
-        self.c.create_line(*self.pts(coords, dy), width=max(1, width * self.s), capstyle="round",
-                           joinstyle="round", **kw)
+        self.c.create_line(
+            *self.pts(coords, dy), width=max(1, width * self.s), capstyle="round", joinstyle="round", **kw
+        )
 
     def round_rect(self, x0: float, y0: float, x1: float, y1: float, r: float, **kw) -> None:
         """Retângulo arredondado em pixels do canvas."""
-        pts = [x0 + r, y0, x1 - r, y0, x1, y0, x1, y0 + r, x1, y1 - r, x1, y1,
-               x1 - r, y1, x0 + r, y1, x0, y1, x0, y1 - r, x0, y0 + r, x0, y0]
+        pts = [
+            x0 + r,
+            y0,
+            x1 - r,
+            y0,
+            x1,
+            y0,
+            x1,
+            y0 + r,
+            x1,
+            y1 - r,
+            x1,
+            y1,
+            x1 - r,
+            y1,
+            x0 + r,
+            y1,
+            x0,
+            y1,
+            x0,
+            y1 - r,
+            x0,
+            y0 + r,
+            x0,
+            y0,
+        ]
         self.c.create_polygon(*pts, smooth=True, **kw)
 
     # ------------------------------------------------------------ quadro
@@ -164,8 +189,13 @@ class Painter:
         swing = 2.0 * (1 if int(look.phase * 1.3) % 2 else -1) if not look.sleeping else 0.0
         for side in (-1, 1):
             x = side * 9
-            self.poly([(x - 5, -40), (x + 5, -40), (x + 5 + swing * side, -6), (x - 5 + swing * side, -6)],
-                      dy, fill=LEGS, outline=LINE, width=1)
+            self.poly(
+                [(x - 5, -40), (x + 5, -40), (x + 5 + swing * side, -6), (x - 5 + swing * side, -6)],
+                dy,
+                fill=LEGS,
+                outline=LINE,
+                width=1,
+            )
             self.oval(x + swing * side, -4, 7, 4.5, dy, fill=SHOES, outline=SHOES)
         # barra do moletom
         self.poly([(-25, -66), (25, -66), (31, -36), (-31, -36)], dy, fill=HOODIE, outline=LINE, width=1)
@@ -176,8 +206,13 @@ class Painter:
         self.oval(0, -70, 4, 4, dy, fill=a, outline=a)  # o "led" do moletom
         # braços e mãos
         for side in (-1, 1):
-            self.poly([(side * 21, -92), (side * 31, -78), (side * 30, -54), (side * 23, -54), (side * 20, -78)],
-                      dy, fill=HOODIE, outline=LINE, width=1)
+            self.poly(
+                [(side * 21, -92), (side * 31, -78), (side * 30, -54), (side * 23, -54), (side * 20, -78)],
+                dy,
+                fill=HOODIE,
+                outline=LINE,
+                width=1,
+            )
             self.oval(side * 27, -50, 5.5, 5, dy, fill=SKIN, outline=SKIN_SHADE)
         # pescoço e capuz
         self.poly([(-26, -98), (26, -98), (20, -88), (-20, -88)], dy, fill=HOODIE_DARK, outline=LINE, width=1)
@@ -191,8 +226,14 @@ class Painter:
         self.oval(t, hy, 47, 45, dy, fill=HAIR, outline=LINE, width=1)
         for side in (-1, 1):
             # mecha comprida que desce até o ombro e termina em ponta colorida
-            lock = [(side * 33 + t, hy - 8), (side * 45 + t, hy + 8), (side * 43 + t, hy + 38),
-                    (side * 40 + t, hy + 50), (side * 32 + t, hy + 38), (side * 30 + t, hy + 14)]
+            lock = [
+                (side * 33 + t, hy - 8),
+                (side * 45 + t, hy + 8),
+                (side * 43 + t, hy + 38),
+                (side * 40 + t, hy + 50),
+                (side * 32 + t, hy + 38),
+                (side * 30 + t, hy + 14),
+            ]
             self.poly(lock, dy, fill=HAIR, outline=LINE, width=1, smooth=True)
             tip = [(side * 43 + t, hy + 36), (side * 38 + t, hy + 64), (side * 31 + t, hy + 36)]
             self.poly(tip, dy, fill=a, outline=LINE, width=1)
@@ -204,15 +245,33 @@ class Painter:
             for side in (-1, 1):
                 self.oval(side * 22 + t, hy + 18, 6.5, 3.2, dy, fill=BLUSH, outline="")
         # franja
-        bangs = [(-40 + t, hy - 2), (-36 + t, hy - 30), (-14 + t, hy - 44), (14 + t, hy - 44), (36 + t, hy - 30),
-                 (40 + t, hy - 2), (30 + t, hy - 12), (24 + t, hy - 4), (16 + t, hy - 16), (6 + t, hy - 8),
-                 (-4 + t, hy - 18), (-14 + t, hy - 6), (-22 + t, hy - 16), (-30 + t, hy - 4)]
+        bangs = [
+            (-40 + t, hy - 2),
+            (-36 + t, hy - 30),
+            (-14 + t, hy - 44),
+            (14 + t, hy - 44),
+            (36 + t, hy - 30),
+            (40 + t, hy - 2),
+            (30 + t, hy - 12),
+            (24 + t, hy - 4),
+            (16 + t, hy - 16),
+            (6 + t, hy - 8),
+            (-4 + t, hy - 18),
+            (-14 + t, hy - 6),
+            (-22 + t, hy - 16),
+            (-30 + t, hy - 4),
+        ]
         self.poly(bangs, dy, fill=HAIR, outline=LINE, width=1, smooth=True)
         self.line([(-10 + t, hy - 38), (2 + t, hy - 26)], dy, width=1.6, fill=HAIR_DARK)
         # presilha de chip, com a luz na cor do humor
         cx, cy = 26 + t, hy - 26
-        self.poly([(cx - 7, cy - 4), (cx + 7, cy - 6), (cx + 8, cy + 2), (cx - 6, cy + 4)], dy,
-                  fill="#cfd6e6", outline=LINE, width=1)
+        self.poly(
+            [(cx - 7, cy - 4), (cx + 7, cy - 6), (cx + 8, cy + 2), (cx - 6, cy + 4)],
+            dy,
+            fill="#cfd6e6",
+            outline=LINE,
+            width=1,
+        )
         for i in (-4, 0, 4):
             self.line([(cx + i, cy + 4), (cx + i, cy + 7)], dy, width=1, fill="#8e98ad")
         self.oval(cx + 1, cy - 1, 2.2, 2.2, dy, fill=a, outline=a)
@@ -236,17 +295,28 @@ class Painter:
             self.oval(x, ey + 2, pupil, pupil * 1.3, dy, fill=PUPIL, outline="")
             self.oval(x - 2.6, ey - 3, 2.2, 2.2, dy, fill="white", outline="")
             # cílios de cima
-            self.line([(x - 9, ey - 6), (x - 3, ey - 10), (x + 4, ey - 10), (x + 9, ey - 5)], dy,
-                      width=2.4, fill=LINE, smooth=True)
+            self.line(
+                [(x - 9, ey - 6), (x - 3, ey - 10), (x + 4, ey - 10), (x + 9, ey - 5)],
+                dy,
+                width=2.4,
+                fill=LINE,
+                smooth=True,
+            )
             if kind in ("sonolentos", "entediados"):
                 cover = 6 if kind == "sonolentos" else 3
-                self.poly([(x - 10, ey - 12), (x + 10, ey - 12), (x + 10, ey - 3 + cover), (x - 10, ey - 3 + cover)],
-                          dy, fill=SKIN, outline="")
+                self.poly(
+                    [(x - 10, ey - 12), (x + 10, ey - 12), (x + 10, ey - 3 + cover), (x - 10, ey - 3 + cover)],
+                    dy,
+                    fill=SKIN,
+                    outline="",
+                )
                 self.line([(x - 9, ey - 3 + cover), (x + 9, ey - 3 + cover)], dy, width=2.2, fill=LINE)
             elif kind == "bravos":
                 inner = x - side * 9
                 outer = x + side * 10
-                self.poly([(inner, ey - 2), (outer, ey - 9), (outer, ey - 13), (inner, ey - 13)], dy, fill=SKIN, outline="")
+                self.poly(
+                    [(inner, ey - 2), (outer, ey - 9), (outer, ey - 13), (inner, ey - 13)], dy, fill=SKIN, outline=""
+                )
                 self.line([(inner, ey - 2), (outer, ey - 9)], dy, width=2.4, fill=LINE)
 
     def _mouth(self, look: Look, dy: float, hy: float) -> None:
@@ -256,12 +326,20 @@ class Painter:
             self.oval(x, y, 5, 4.2, dy, fill=MOUTH, outline=LINE, width=1)
             self.oval(x, y + 2, 3, 1.6, dy, fill="#e8738a", outline="")
         elif kind == "sorriso":
-            self.poly([(x - 7, y - 2), (x + 7, y - 2), (x + 4, y + 4), (x - 4, y + 4)], dy,
-                      fill=MOUTH, outline=LINE, width=1, smooth=True)
+            self.poly(
+                [(x - 7, y - 2), (x + 7, y - 2), (x + 4, y + 4), (x - 4, y + 4)],
+                dy,
+                fill=MOUTH,
+                outline=LINE,
+                width=1,
+                smooth=True,
+            )
         elif kind == "sorrisinho":
             self.line([(x - 5, y - 1), (x, y + 2), (x + 5, y - 1)], dy, width=1.8, fill=LINE, smooth=True)
         elif kind == "bico":
-            self.line([(x - 5, y + 1), (x - 2, y - 1), (x + 1, y + 1), (x + 4, y - 1)], dy, width=1.8, fill=LINE, smooth=True)
+            self.line(
+                [(x - 5, y + 1), (x - 2, y - 1), (x + 1, y + 1), (x + 4, y - 1)], dy, width=1.8, fill=LINE, smooth=True
+            )
         elif kind == "o":
             self.oval(x, y, 2.6, 3, dy, fill=MOUTH, outline=LINE, width=1)
         else:
@@ -271,8 +349,13 @@ class Painter:
         for i, size in enumerate((9, 12, 15)):
             phase = (look.phase * 0.4 + i / 3) % 1.0
             x, y = self.p(46 + i * 12 + phase * 8, -150 - i * 14 - phase * 16, dy)
-            self.c.create_text(x, y, text="z" if i < 2 else "Z", fill=look.accent,
-                               font=("Segoe UI", max(6, round(size * self.s)), "bold"))
+            self.c.create_text(
+                x,
+                y,
+                text="z" if i < 2 else "Z",
+                fill=look.accent,
+                font=("Segoe UI", max(6, round(size * self.s)), "bold"),
+            )
 
     def _glitch(self, look: Look, top: float) -> None:
         """Faixas deslocadas, como uma imagem falhando."""
@@ -314,9 +397,25 @@ class Painter:
         x0 = self.cx - w / 2
         x1 = self.cx + w / 2
         self.round_rect(x0, top, x1, bottom, 10 * self.s, fill=BUBBLE_BG, outline=look.accent, width=2)
-        tail = [self.cx - 7 * self.s, bottom - 1, self.cx + 5 * self.s, bottom - 1, self.cx - 2 * self.s, bottom + 9 * self.s]
+        tail = [
+            self.cx - 7 * self.s,
+            bottom - 1,
+            self.cx + 5 * self.s,
+            bottom - 1,
+            self.cx - 2 * self.s,
+            bottom + 9 * self.s,
+        ]
         self.c.create_polygon(*tail, fill=BUBBLE_BG, outline="")
-        self.c.create_line(self.cx - 7 * self.s, bottom, self.cx - 2 * self.s, bottom + 9 * self.s,
-                           self.cx + 5 * self.s, bottom, fill=look.accent, width=2)
-        self.c.create_text(self.cx, (top + bottom) / 2, text=text, fill=BUBBLE_TEXT, font=self.font,
-                           justify="center", width=w - pad)
+        self.c.create_line(
+            self.cx - 7 * self.s,
+            bottom,
+            self.cx - 2 * self.s,
+            bottom + 9 * self.s,
+            self.cx + 5 * self.s,
+            bottom,
+            fill=look.accent,
+            width=2,
+        )
+        self.c.create_text(
+            self.cx, (top + bottom) / 2, text=text, fill=BUBBLE_TEXT, font=self.font, justify="center", width=w - pad
+        )

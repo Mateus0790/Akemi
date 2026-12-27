@@ -4,11 +4,22 @@ import json
 import sys
 
 TOOLS = [
-    {"name": "Echo", "description": "Repete o texto.", "annotations": {"readOnlyHint": True},
-     "inputSchema": {"type": "object", "properties": {"texto": {"type": "string", "description": "o que repetir"}},
-                     "required": ["texto"]}},
-    {"name": "apagar", "description": "Apaga um arquivo.", "annotations": {"destructiveHint": True},
-     "inputSchema": {"type": "object", "properties": {"caminho": {"type": "string"}}}},
+    {
+        "name": "Echo",
+        "description": "Repete o texto.",
+        "annotations": {"readOnlyHint": True},
+        "inputSchema": {
+            "type": "object",
+            "properties": {"texto": {"type": "string", "description": "o que repetir"}},
+            "required": ["texto"],
+        },
+    },
+    {
+        "name": "apagar",
+        "description": "Apaga um arquivo.",
+        "annotations": {"destructiveHint": True},
+        "inputSchema": {"type": "object", "properties": {"caminho": {"type": "string"}}},
+    },
     {"name": "quebra", "description": "Sempre dá erro."},
     {"name": "morre", "description": "Fecha o servidor."},
 ]
@@ -28,9 +39,17 @@ def main():
         if rid is None:
             continue  # notificação
         if method == "initialize":
-            send({"jsonrpc": "2.0", "id": rid, "result": {
-                "protocolVersion": params.get("protocolVersion"), "capabilities": {"tools": {"listChanged": True}},
-                "serverInfo": {"name": "falso", "version": "1"}}})
+            send(
+                {
+                    "jsonrpc": "2.0",
+                    "id": rid,
+                    "result": {
+                        "protocolVersion": params.get("protocolVersion"),
+                        "capabilities": {"tools": {"listChanged": True}},
+                        "serverInfo": {"name": "falso", "version": "1"},
+                    },
+                }
+            )
         elif method == "tools/list":
             page = TOOLS[:2] if not params.get("cursor") else TOOLS[2:]  # duas páginas
             result = {"tools": page}
@@ -45,14 +64,29 @@ def main():
                 pong = json.loads(sys.stdin.readline())
                 assert pong["id"] == "srv-1" and pong["result"] == {}
                 send({"jsonrpc": "2.0", "method": "notifications/message", "params": {"data": "log"}})
-                send({"jsonrpc": "2.0", "id": rid, "result": {
-                    "content": [{"type": "text", "text": f"eco: {args.get('texto')}"}]}})
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": rid,
+                        "result": {"content": [{"type": "text", "text": f"eco: {args.get('texto')}"}]},
+                    }
+                )
             elif name == "apagar":
-                send({"jsonrpc": "2.0", "id": rid, "result": {
-                    "content": [{"type": "text", "text": f"apagado {args.get('caminho')}"}]}})
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": rid,
+                        "result": {"content": [{"type": "text", "text": f"apagado {args.get('caminho')}"}]},
+                    }
+                )
             elif name == "quebra":
-                send({"jsonrpc": "2.0", "id": rid, "result": {
-                    "content": [{"type": "text", "text": "deu ruim"}], "isError": True}})
+                send(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": rid,
+                        "result": {"content": [{"type": "text", "text": "deu ruim"}], "isError": True},
+                    }
+                )
             elif name == "morre":
                 sys.exit(0)
             else:

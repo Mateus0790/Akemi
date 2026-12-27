@@ -32,9 +32,18 @@ def menu():
 
 @pytest.mark.parametrize(
     "query,expected",
-    [("discord", "Discord"), ("o Discord", "Discord"), ("spotfy", "Spotify"), ("steam", "Steam"),
-     ("vs code", "Visual Studio Code"), ("visual studio", "Visual Studio Code"), ("calculadora", "Calculadora"),
-     ("bloco de notas", "Bloco de Notas"), ("obs", "OBS Studio"), ("explorador", "Explorador de Arquivos")],
+    [
+        ("discord", "Discord"),
+        ("o Discord", "Discord"),
+        ("spotfy", "Spotify"),
+        ("steam", "Steam"),
+        ("vs code", "Visual Studio Code"),
+        ("visual studio", "Visual Studio Code"),
+        ("calculadora", "Calculadora"),
+        ("bloco de notas", "Bloco de Notas"),
+        ("obs", "OBS Studio"),
+        ("explorador", "Explorador de Arquivos"),
+    ],
 )
 def test_start_menu_finds_spoken_names(query, expected):
     m, _ = menu()
@@ -62,8 +71,13 @@ def make(windows=(), system=None):
     m, launched = menu()
     keys, closed, urls = [], [], []
     register_desktop_actions(
-        reg, start_menu=m, press=lambda vk, n: keys.append((vk, n)),
-        windows=lambda: list(windows), close=closed.append, open_url=urls.append, system=system or MuteOnly(),
+        reg,
+        start_menu=m,
+        press=lambda vk, n: keys.append((vk, n)),
+        windows=lambda: list(windows),
+        close=closed.append,
+        open_url=urls.append,
+        system=system or MuteOnly(),
     )
     return reg, launched, keys, closed, urls
 
@@ -92,8 +106,12 @@ async def test_media_and_volume_keys():
     await run(reg, "volume", comando="baixar")
     await run(reg, "volume", comando="mutar")  # mudo de verdade, não a tecla que alterna
     assert keys == [
-        (VK["tocar_pausar"], 1), (VK["tocar_pausar"], 1), (VK["proxima"], 1), (VK["anterior"], 1),
-        (VK["volume_mais"], 10), (VK["volume_menos"], 5),
+        (VK["tocar_pausar"], 1),
+        (VK["tocar_pausar"], 1),
+        (VK["proxima"], 1),
+        (VK["anterior"], 1),
+        (VK["volume_mais"], 10),
+        (VK["volume_menos"], 5),
     ]
     assert system.muted == [True]
     assert (await run(reg, "midia", comando="dançar")).status == "error"
@@ -131,7 +149,9 @@ async def test_web_name_opens_site_even_with_app_installed():
     apps = APPS + [StartApp("WhatsApp", "5319275A.WhatsAppDesktop")]
     launched, urls = [], []
     reg = ActionRegistry()
-    register_desktop_actions(reg, start_menu=StartMenu(loader=lambda: apps, launcher=launched.append), open_url=urls.append)
+    register_desktop_actions(
+        reg, start_menu=StartMenu(loader=lambda: apps, launcher=launched.append), open_url=urls.append
+    )
     await run(reg, "abrir_programa", nome="WhatsApp Web")
     assert urls == ["https://web.whatsapp.com"] and launched == []
     await run(reg, "abrir_programa", nome="WhatsApp")

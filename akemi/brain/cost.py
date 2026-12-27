@@ -39,8 +39,17 @@ logger = structlog.get_logger()
 
 # Origens dispensáveis: cortam primeiro quando o teto aperta.
 LOW_ORIGINS = {
-    "live", "ocioso", "iniciativa", "consolidacao", "vida", "autoevolucao",
-    "triagem", "visao", "percepcao", "sentimento", "bastidores",
+    "live",
+    "ocioso",
+    "iniciativa",
+    "consolidacao",
+    "vida",
+    "autoevolucao",
+    "triagem",
+    "visao",
+    "percepcao",
+    "sentimento",
+    "bastidores",
 }
 # Origens do dono: cortam por último, só no teto cheio.
 OWNER_ORIGINS = {"dono", "owner", "owner.message"}
@@ -49,9 +58,7 @@ MEDIUM_CUT = 0.95
 
 # A origem viaja por contextvar, não pela assinatura do provedor: provedor de
 # terceiro (plugin) não quebra por causa do contador de custo.
-_ORIGIN: contextvars.ContextVar[str] = contextvars.ContextVar(
-    "akemi_llm_origin", default="desconhecida"
-)
+_ORIGIN: contextvars.ContextVar[str] = contextvars.ContextVar("akemi_llm_origin", default="desconhecida")
 
 
 @contextmanager
@@ -71,8 +78,7 @@ class CostLimitError(ProviderError):
         self.origin = origin
         self.fraction = fraction
         super().__init__(
-            f"teto diário de custo atingido para '{origin}' "
-            f"({fraction:.0%} do teto usado); chamada não feita"
+            f"teto diário de custo atingido para '{origin}' " f"({fraction:.0%} do teto usado); chamada não feita"
         )
 
 
@@ -162,8 +168,7 @@ class CostTracker:
     def record(self, *, origin: str, provider: str, model: str, usage: TokenUsage) -> None:
         self._roll_day()
         cost = (
-            usage.input_tokens * self.input_price_per_1m
-            + usage.output_tokens * self.output_price_per_1m
+            usage.input_tokens * self.input_price_per_1m + usage.output_tokens * self.output_price_per_1m
         ) / 1_000_000
         with self._lock:
             self._total.add(usage, cost)
@@ -171,9 +176,14 @@ class CostTracker:
             self._by_provider.setdefault(provider, _Bucket()).add(usage, cost)
             self._save()
         logger.info(
-            "llm usage", origin=origin, provider=provider, model=model,
-            input_tokens=usage.input_tokens, output_tokens=usage.output_tokens,
-            estimated=usage.estimated, cost=round(cost, 6),
+            "llm usage",
+            origin=origin,
+            provider=provider,
+            model=model,
+            input_tokens=usage.input_tokens,
+            output_tokens=usage.output_tokens,
+            estimated=usage.estimated,
+            cost=round(cost, 6),
             day_tokens=self._total.input_tokens + self._total.output_tokens,
             cap_fraction=round(self.fraction(), 3) if self.fraction() else None,
         )
@@ -193,10 +203,7 @@ class CostTracker:
     def describe(self) -> str:
         st = self.status()
         total = st["total"]
-        line = (
-            f"  custo do cérebro hoje: {total['tokens_total']} tokens em "
-            f"{total['chamadas']} chamada(s)"
-        )
+        line = f"  custo do cérebro hoje: {total['tokens_total']} tokens em " f"{total['chamadas']} chamada(s)"
         if total["tokens_estimados"]:
             line += f" ({total['tokens_estimados']} estimados, provedor sem usage)"
         if self.input_price_per_1m or self.output_price_per_1m:
@@ -225,6 +232,7 @@ class CostTracker:
             return
         if data.get("dia") != self._day:
             return  # outro dia: começa do zero
+
         def bucket(raw: dict) -> _Bucket:
             return _Bucket(
                 calls=int(raw.get("chamadas", 0)),
@@ -233,6 +241,7 @@ class CostTracker:
                 estimated_tokens=int(raw.get("tokens_estimados", 0)),
                 cost=float(raw.get("custo", 0.0)),
             )
+
         self._total = bucket(data.get("total") or {})
         self._by_origin = {k: bucket(v) for k, v in (data.get("por_origem") or {}).items()}
         self._by_provider = {k: bucket(v) for k, v in (data.get("por_provedor") or {}).items()}
@@ -283,35 +292,39 @@ class MeteredProvider(LLMProvider):
         self.inner.last_usage = None
         return usage if usage is not None else estimate_tokens(messages, output)
 
-    async def complete(self, messages, *, model, max_tokens=300, temperature=0.8,
-                       json_mode=False, origin=None):
+    async def complete(self, messages, *, model, max_tokens=300, temperature=0.8, json_mode=False, origin=None):
         origin = origin or _ORIGIN.get()
         self.tracker.check(origin)
         self.inner.last_usage = None
         out = await self.inner.complete(
-            messages, model=model, max_tokens=max_tokens,
-            temperature=temperature, json_mode=json_mode,
+            messages,
+            model=model,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            json_mode=json_mode,
         )
-        self.tracker.record(origin=origin, provider=self.name, model=model,
-                            usage=self._usage(messages, out))
+        self.tracker.record(origin=origin, provider=self.name, model=model, usage=self._usage(messages, out))
         return out
 
-    async def stream(self, messages, *, model, max_tokens=300, temperature=0.8,
-                     origin=None) -> AsyncIterator[str]:
+    async def stream(self, messages, *, model, max_tokens=300, temperature=0.8, origin=None) -> AsyncIterator[str]:
         origin = origin or _ORIGIN.get()
         self.tracker.check(origin)
         self.inner.last_usage = None
         parts: list[str] = []
         try:
             async for chunk in self.inner.stream(
-                messages, model=model, max_tokens=max_tokens, temperature=temperature,
+                messages,
+                model=model,
+                max_tokens=max_tokens,
+                temperature=temperature,
             ):
                 parts.append(chunk)
                 yield chunk
         finally:
             if parts or getattr(self.inner, "last_usage", None) is not None:
-                self.tracker.record(origin=origin, provider=self.name, model=model,
-                                    usage=self._usage(messages, "".join(parts)))
+                self.tracker.record(
+                    origin=origin, provider=self.name, model=model, usage=self._usage(messages, "".join(parts))
+                )
 
     async def aclose(self) -> None:
         await self.inner.aclose()

@@ -118,8 +118,11 @@ class FallbackProvider(LLMProvider):
         for brain in self._order():
             try:
                 out = await brain.provider.complete(
-                    messages, model=brain.model_for(model), max_tokens=max_tokens,
-                    temperature=temperature, json_mode=json_mode,
+                    messages,
+                    model=brain.model_for(model),
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    json_mode=json_mode,
                 )
             except Exception as exc:  # ProviderError, rede, timeout...
                 self._mark(brain, str(exc) or type(exc).__name__)
@@ -143,7 +146,9 @@ class FallbackProvider(LLMProvider):
             started = False
             try:
                 async for chunk in brain.provider.stream(
-                    messages, model=brain.model_for(model), max_tokens=max_tokens,
+                    messages,
+                    model=brain.model_for(model),
+                    max_tokens=max_tokens,
                     temperature=temperature,
                 ):
                     if not started:

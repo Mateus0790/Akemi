@@ -234,8 +234,27 @@ SNOOZE = re.compile(
 )
 _ANY_DURATION = re.compile(rf"{NUM}\s*{UNIT}|meia(?:\s+|-)hor|\d{{1,2}}\s*h\s*\d")
 _POSITIONS = {"primeiro": 0, "proximo": 0, "segundo": 1, "terceiro": 2, "quarto": 3, "ultimo": -1}
-_CANCEL_FILLER = {"o", "a", "os", "as", "do", "da", "de", "dos", "das", "pra", "para", "que", "lembrete",
-                  "lembretes", "esse", "este", "aquele", "um", "meu"}
+_CANCEL_FILLER = {
+    "o",
+    "a",
+    "os",
+    "as",
+    "do",
+    "da",
+    "de",
+    "dos",
+    "das",
+    "pra",
+    "para",
+    "que",
+    "lembrete",
+    "lembretes",
+    "esse",
+    "este",
+    "aquele",
+    "um",
+    "meu",
+}
 
 
 @dataclass(frozen=True)
@@ -265,7 +284,7 @@ def parse_reminder(text: str, now: datetime | None = None) -> ReminderRequest | 
     what = re.sub(r"\s+", " ", "".join(c if k else " " for c, k in zip(text, keep, strict=True))).strip()
     for _ in range(3):  # "de, que" no começo, ", tá?" no fim
         if lead := _LEAD.match(fold(what)):
-            what = what[lead.end():]
+            what = what[lead.end() :]
         if tail := _TAIL.search(fold(what)):
             what = what[: tail.start()]
     what = what.strip()[:200]
@@ -279,7 +298,7 @@ def parse_reminder(text: str, now: datetime | None = None) -> ReminderRequest | 
 def _snooze_minutes(f: str) -> float:
     """ "adia 15 minutos" -> 15, "mais meia hora" -> 30, "mais 5" -> 5, "soneca" -> 10."""
     if m := _ANY_DURATION.search(f):
-        if seconds := parse_duration(f[m.start():]):
+        if seconds := parse_duration(f[m.start() :]):
             return seconds / 60
     if m := re.search(rf"mais\s+({NUM})", f):
         return number(m[1])
@@ -310,10 +329,15 @@ def register_reminder_actions(registry: ActionRegistry, reminders: Reminders) ->
         "lembrete",
         "agenda um lembrete que você fala em voz alta depois. Use minutos para 'daqui a X' "
         "ou quando para dia e hora ('amanhã às 9h', 'dia 5 de dezembro às 18h', 'sexta 10h')",
-        example=('me lembra amanhã às 9h de ligar pro dentista',
-                 '[[acao:lembrete {"quando": "amanhã às 9h", "texto": "ligar pro dentista"}]]'),
-        params={"texto": "do que lembrar", "minutos": "daqui a quantos minutos (opcional)",
-                "quando": "dia e hora (opcional)"},
+        example=(
+            "me lembra amanhã às 9h de ligar pro dentista",
+            '[[acao:lembrete {"quando": "amanhã às 9h", "texto": "ligar pro dentista"}]]',
+        ),
+        params={
+            "texto": "do que lembrar",
+            "minutos": "daqui a quantos minutos (opcional)",
+            "quando": "dia e hora (opcional)",
+        },
     )
     def lembrete(texto: str, minutos: float | str | None = None, quando: str | None = None) -> str:
         if quando not in (None, ""):
@@ -341,7 +365,8 @@ def register_reminder_actions(registry: ActionRegistry, reminders: Reminders) ->
         return f"Você tem {len(items)} lembrete{'s' if len(items) > 1 else ''}: {shown}{more}."
 
     @registry.register(
-        "adiar_lembrete", "marca de novo o lembrete que acabou de tocar",
+        "adiar_lembrete",
+        "marca de novo o lembrete que acabou de tocar",
         example=("adia 10 minutos", '[[acao:adiar_lembrete {"minutos": 10}]]'),
         params={"minutos": "daqui a quantos minutos, padrão 10"},
     )
@@ -355,7 +380,8 @@ def register_reminder_actions(registry: ActionRegistry, reminders: Reminders) ->
         return f"Tá, te lembro de novo {_say_due(datetime.fromtimestamp(r.due_at), now)}."
 
     @registry.register(
-        "cancelar_lembrete", "cancela um lembrete pendente",
+        "cancelar_lembrete",
+        "cancela um lembrete pendente",
         example=("cancela o lembrete do mecânico", '[[acao:cancelar_lembrete {"qual": "mecânico"}]]'),
         params={"qual": "parte do texto do lembrete, ou a posição na lista (1, 2, último)"},
     )

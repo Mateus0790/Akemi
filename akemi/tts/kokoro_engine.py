@@ -4,8 +4,10 @@ Instalação::
 
     pip install -e ".[kokoro]"
     mkdir data\\voices\\kokoro
-    curl -L -o data/voices/kokoro/kokoro-v1.0.int8.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
-    curl -L -o data/voices/kokoro/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+    curl -L -o data/voices/kokoro/kokoro-v1.0.int8.onnx \
+      https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx
+    curl -L -o data/voices/kokoro/voices-v1.0.bin \
+      https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
 
 Vozes pt-BR: ``pf_dora`` (feminina), ``pm_alex`` e ``pm_santa`` (masculinas).
 A mente já manda uma frase por vez, então cada fala é sintetizada inteira e
