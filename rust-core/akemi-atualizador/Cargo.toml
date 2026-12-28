@@ -2,7 +2,7 @@
 name = "akemi-atualizador"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Auto-atualização da Akemi via GitHub Releases, com SHA-256 e troca segura do executável"
 publish = false
 

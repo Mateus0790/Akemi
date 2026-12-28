@@ -2,7 +2,7 @@
 name = "akemi-painel"
 version = "0.3.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Painel desktop da Akemi: configura modelos de IA, vozes, pastas, chaves, personalidade e MCP"
 publish = false
 

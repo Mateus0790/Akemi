@@ -2,7 +2,7 @@
 name = "akemi"
 version = "0.3.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Executável único da Akemi em Rust: painel, status, sessões, auditoria e auto-update"
 publish = false
 

@@ -2,7 +2,7 @@
 name = "akemi-sessao"
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 description = "Motor de sessões orientadas a eventos da Akemi, com SQLite append-only"
 publish = false
 
