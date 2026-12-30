@@ -15,5 +15,12 @@ serde_json = "1"
 ureq = { version = "2", features = ["tls", "json"] }
 uuid = { version = "1", features = ["v4"] }
 
+# Só para desligar o eco do terminal enquanto a chave é digitada.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Console"] }
+
 [dev-dependencies]
 tempfile = "3"

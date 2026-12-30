@@ -188,8 +188,19 @@ pub fn detectar_ollama(rede: &dyn Rede, base: &str) -> Vec<String> {
         .collect()
 }
 
+/// Resultado do teste real da chave.
+///
+/// `Recusada` é a chave que não serve; `Indisponivel` é não ter dado para
+/// testar (sem rede, provedor fora do ar, limite de uso) — nesse caso a
+/// chave pode estar certa, e o wizard oferece salvar mesmo assim.
+enum TesteChave {
+    Aceita,
+    Recusada(String),
+    Indisponivel(String),
+}
+
 /// Teste real da chave (lista modelos). Erro sempre em pt-BR, sem a chave.
-pub(crate) fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> (bool, String) {
+fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> TesteChave {
     let autorizacao = format!("Bearer {chave}");
     let cabecalhos: Vec<(&str, &str)> = if nuvem.provedor == "anthropic" {
         vec![("x-api-key", chave), ("anthropic-version", "2023-06-01")]
@@ -197,19 +208,20 @@ pub(crate) fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> (bool
         vec![("Authorization", autorizacao.as_str())]
     };
     match rede.get_json(nuvem.url_teste, &cabecalhos, Duration::from_secs(10)) {
-        Err(()) => (
-            false,
-            "Não consegui falar com o provedor (sem internet?). Confira a conexão e tente de novo.".into(),
+        Err(()) => TesteChave::Indisponivel(
+            "Não consegui falar com o provedor (sem internet?) — não deu pra testar a chave.".into(),
         ),
-        Ok((200, _)) => (true, "Chave aceita.".into()),
-        Ok((401 | 403, _)) => (
-            false,
+        Ok((200, _)) => TesteChave::Aceita,
+        Ok((401 | 403, _)) => TesteChave::Recusada(
             "Essa chave foi recusada pelo provedor. Confira se copiou inteira, sem espaços.".into(),
         ),
-        Ok((status, _)) => (
-            false,
-            format!("O provedor respondeu com erro ({status}). Tente de novo em instantes."),
+        Ok((429, _)) => TesteChave::Indisponivel(
+            "O provedor limitou as consultas agora (429) — não deu pra confirmar a chave.".into(),
         ),
+        Ok((status, _)) if status >= 500 => TesteChave::Indisponivel(format!(
+            "O provedor parece fora do ar (erro {status}) — não deu pra testar a chave."
+        )),
+        Ok((status, _)) => TesteChave::Recusada(format!("O provedor respondeu com erro ({status}) ao testar a chave.")),
     }
 }
 
@@ -223,6 +235,12 @@ fn citar(valor: &str) -> String {
 
 /// Grava as linhas do wizard preservando o resto do `.env` existente.
 /// `valores` mantém a ordem de inserção (nome primeiro, token por último).
+///
+/// A escrita é atômica (temporário na mesma pasta + rename): cancelar no
+/// meio nunca deixa um `.env` parcial que a próxima abertura considere
+/// configurado. No Unix o arquivo nasce só para o dono (0600), porque
+/// guarda chave de API e token; no Windows vale a ACL herdada da pasta
+/// da pessoa.
 pub fn gravar_env(caminho: &Path, valores: &[(String, String)]) -> std::io::Result<()> {
     let mut mantidas: Vec<String> = Vec::new();
     if let Ok(conteudo) = std::fs::read_to_string(caminho) {
@@ -239,8 +257,34 @@ pub fn gravar_env(caminho: &Path, valores: &[(String, String)]) -> std::io::Resu
     }
     let mut linhas: Vec<String> = valores.iter().map(|(k, v)| format!("{k}={}", citar(v))).collect();
     linhas.extend(mantidas);
-    let texto = linhas.join("\n");
-    std::fs::write(caminho, format!("{}\n", texto.trim_end_matches('\n')))
+    let texto = format!("{}\n", linhas.join("\n").trim_end_matches('\n'));
+
+    let pasta = caminho.parent().unwrap_or_else(|| Path::new("."));
+    let temporario = pasta.join(format!(".env.tmp-{}", uuid::Uuid::new_v4().simple()));
+    let resultado = (|| {
+        let mut opcoes = std::fs::OpenOptions::new();
+        opcoes.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opcoes.mode(0o600);
+        }
+        let mut arquivo = opcoes.open(&temporario)?;
+        arquivo.write_all(texto.as_bytes())?;
+        arquivo.sync_all()?;
+        drop(arquivo);
+        std::fs::rename(&temporario, caminho)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(caminho, std::fs::Permissions::from_mode(0o600))?;
+        }
+        Ok(())
+    })();
+    if resultado.is_err() {
+        let _ = std::fs::remove_file(&temporario);
+    }
+    resultado
 }
 
 /// Conversa injetável do wizard (terminal real ou roteiro de teste).
@@ -248,6 +292,95 @@ pub trait Conversa {
     fn dizer(&mut self, texto: &str);
     /// Pergunta e devolve a resposta; None = EOF/interrupção.
     fn perguntar(&mut self, pergunta: &str) -> Option<String>;
+    /// Igual a `perguntar`, mas sem ecoar o que é digitado (chave de API).
+    fn perguntar_secreto(&mut self, pergunta: &str) -> Option<String> {
+        self.perguntar(pergunta)
+    }
+}
+
+/// Eco do terminal desligado enquanto o guarda viver; religa ao sair.
+#[cfg(unix)]
+struct EcoDesligado(libc::termios);
+
+#[cfg(unix)]
+impl EcoDesligado {
+    fn desligar() -> Option<Self> {
+        // SAFETY: tcgetattr/tcsetattr no stdin, com termios válido.
+        unsafe {
+            let mut original: libc::termios = std::mem::zeroed();
+            if libc::tcgetattr(libc::STDIN_FILENO, &mut original) != 0 {
+                return None;
+            }
+            let mut sem_eco = original;
+            sem_eco.c_lflag &= !libc::ECHO;
+            if libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &sem_eco) != 0 {
+                return None;
+            }
+            Some(EcoDesligado(original))
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for EcoDesligado {
+    fn drop(&mut self) {
+        // SAFETY: restaura o termios guardado no stdin.
+        unsafe {
+            libc::tcsetattr(libc::STDIN_FILENO, libc::TCSANOW, &self.0);
+        }
+    }
+}
+
+#[cfg(windows)]
+struct EcoDesligado {
+    handle: windows_sys::Win32::Foundation::HANDLE,
+    modo: u32,
+}
+
+#[cfg(windows)]
+impl EcoDesligado {
+    fn desligar() -> Option<Self> {
+        use windows_sys::Win32::Foundation::INVALID_HANDLE_VALUE;
+        use windows_sys::Win32::System::Console::{
+            GetConsoleMode, GetStdHandle, SetConsoleMode, ENABLE_ECHO_INPUT, STD_INPUT_HANDLE,
+        };
+        // SAFETY: handle do stdin do console e modo lido antes de mudar.
+        unsafe {
+            let handle = GetStdHandle(STD_INPUT_HANDLE);
+            if handle.is_null() || handle == INVALID_HANDLE_VALUE {
+                return None;
+            }
+            let mut modo = 0u32;
+            if GetConsoleMode(handle, &mut modo) == 0 {
+                return None;
+            }
+            if SetConsoleMode(handle, modo & !ENABLE_ECHO_INPUT) == 0 {
+                return None;
+            }
+            Some(EcoDesligado { handle, modo })
+        }
+    }
+}
+
+#[cfg(windows)]
+impl Drop for EcoDesligado {
+    fn drop(&mut self) {
+        use windows_sys::Win32::System::Console::SetConsoleMode;
+        // SAFETY: restaura o modo guardado do console.
+        unsafe {
+            SetConsoleMode(self.handle, self.modo);
+        }
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+struct EcoDesligado;
+
+#[cfg(not(any(unix, windows)))]
+impl EcoDesligado {
+    fn desligar() -> Option<Self> {
+        None
+    }
 }
 
 pub struct Terminal {
@@ -260,6 +393,14 @@ impl Terminal {
             entrada: std::io::stdin(),
         }
     }
+
+    fn ler_linha(&mut self) -> Option<String> {
+        let mut linha = String::new();
+        match self.entrada.lock().read_line(&mut linha) {
+            Ok(0) | Err(_) => None,
+            Ok(_) => Some(linha.trim_end_matches(['\r', '\n']).to_string()),
+        }
+    }
 }
 
 impl Conversa for Terminal {
@@ -269,12 +410,27 @@ impl Conversa for Terminal {
     fn perguntar(&mut self, pergunta: &str) -> Option<String> {
         print!("{pergunta}");
         let _ = std::io::stdout().flush();
-        let mut linha = String::new();
-        match self.entrada.lock().read_line(&mut linha) {
-            Ok(0) | Err(_) => None,
-            Ok(_) => Some(linha.trim_end_matches(['\r', '\n']).to_string()),
-        }
+        self.ler_linha()
     }
+    fn perguntar_secreto(&mut self, pergunta: &str) -> Option<String> {
+        if !self.entrada.is_terminal() {
+            return self.perguntar(pergunta); // pipe/script: não há eco
+        }
+        print!("{pergunta}");
+        let _ = std::io::stdout().flush();
+        let eco = EcoDesligado::desligar();
+        let resposta = self.ler_linha();
+        drop(eco);
+        println!(); // o Enter não ecoou; quebra a linha na mão
+        resposta
+    }
+}
+
+fn valores_nuvem(valores: &mut Vec<(String, String)>, nuvem: &Nuvem, chave: String) {
+    valores.push(("BRAIN_PROVIDER".into(), nuvem.provedor.into()));
+    valores.push(("FAST_MODEL".into(), nuvem.modelo_rapido.into()));
+    valores.push(("DEEP_MODEL".into(), nuvem.modelo_profundo.into()));
+    valores.push((nuvem.var_chave.into(), chave));
 }
 
 /// Pergunta nome + caminho, grava o `.env` mínimo e devolve o que gravou.
@@ -338,8 +494,11 @@ pub fn executar_wizard(
                         _ => conversa.dizer("Não entendi — digite 1, 2 ou 3."),
                     }
                 };
-                for _ in 0..3 {
-                    let chave = conversa.perguntar("Cole a sua chave de API: ")?.trim().to_string();
+                'tentativas: for _ in 0..3 {
+                    let chave = conversa
+                        .perguntar_secreto("Cole a sua chave de API (não aparece na tela): ")?
+                        .trim()
+                        .to_string();
                     if eh_placeholder(&chave) {
                         conversa.dizer(
                             "Isso parece um exemplo, não uma chave de verdade. \
@@ -348,14 +507,28 @@ pub fn executar_wizard(
                         continue;
                     }
                     conversa.dizer("Testando a chave...");
-                    let (ok, mensagem) = testar_chave(rede, nuvem, &chave);
-                    conversa.dizer(&mensagem);
-                    if ok {
-                        valores.push(("BRAIN_PROVIDER".into(), nuvem.provedor.into()));
-                        valores.push(("FAST_MODEL".into(), nuvem.modelo_rapido.into()));
-                        valores.push(("DEEP_MODEL".into(), nuvem.modelo_profundo.into()));
-                        valores.push((nuvem.var_chave.into(), chave));
-                        break 'escolha;
+                    match testar_chave(rede, nuvem, &chave) {
+                        TesteChave::Aceita => {
+                            conversa.dizer("Chave aceita.");
+                            valores_nuvem(&mut valores, nuvem, chave);
+                            break 'escolha;
+                        }
+                        TesteChave::Recusada(mensagem) => conversa.dizer(&mensagem),
+                        TesteChave::Indisponivel(mensagem) => {
+                            // Não deu pra testar não é chave errada: a pessoa
+                            // decide salvar mesmo assim ou voltar ao demo.
+                            conversa.dizer(&mensagem);
+                            let salvar = conversa.perguntar("Salvar a chave mesmo assim e testar depois? [s/N] ")?;
+                            if matches!(salvar.trim().to_lowercase().as_str(), "s" | "sim") {
+                                conversa.dizer(
+                                    "Chave guardada sem testar. Se ela estiver errada, \
+                                     rode `akemi configurar` de novo quando a conexão voltar.",
+                                );
+                                valores_nuvem(&mut valores, nuvem, chave);
+                                break 'escolha;
+                            }
+                            break 'tentativas;
+                        }
                     }
                 }
                 conversa.dizer("Sem problema: escolha outro caminho por enquanto; dá pra trocar depois.");
@@ -379,15 +552,7 @@ pub fn executar_wizard(
     Some(valores)
 }
 
-/// Roda o wizard se falta configuração e há terminal para conversar.
-/// Devolve true se configurou agora.
-pub fn talvez_configurar(caminho: &Path) -> bool {
-    if !precisa_configurar(caminho, &|k| std::env::var(k).ok()) {
-        return false;
-    }
-    if !std::io::stdin().is_terminal() {
-        return false; // serviço/Docker: quem configura é quem instala
-    }
+fn configurar_agora(caminho: &Path) -> bool {
     let mut terminal = Terminal::novo();
     match executar_wizard(caminho, &mut terminal, &RedeReal, &|| {
         uuid::Uuid::new_v4().simple().to_string()
@@ -400,8 +565,26 @@ pub fn talvez_configurar(caminho: &Path) -> bool {
     }
 }
 
+/// Roda o wizard se falta configuração e há terminal para conversar.
+/// Devolve true se configurou agora.
+///
+/// Este é o caminho automático (abrir a Akemi): sem terminal ele nunca
+/// espera entrada — serviço/Docker não trava, quem configura é quem instala.
+pub fn talvez_configurar(caminho: &Path) -> bool {
+    if !precisa_configurar(caminho, &|k| std::env::var(k).ok()) {
+        return false;
+    }
+    if !std::io::stdin().is_terminal() {
+        return false;
+    }
+    configurar_agora(caminho)
+}
+
 /// Ponto de entrada do binário `akemi-setup` e do `akemi configurar`.
 /// Uso: `akemi-setup [pasta]` — sem pasta, usa a atual.
+///
+/// Chamada explícita aceita respostas pelo stdin (pipe, script, teste de
+/// contrato no CI); stdin fechado é EOF e aborta sem gravar nada, sem travar.
 pub fn executar(args: &[String]) -> i32 {
     let pasta = args.first().map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     let caminho = pasta.join(".env");
@@ -409,7 +592,7 @@ pub fn executar(args: &[String]) -> i32 {
         println!("A Akemi já está configurada ({}). Nada a fazer.", caminho.display());
         return 0;
     }
-    if talvez_configurar(&caminho) {
+    if configurar_agora(&caminho) {
         0
     } else {
         1
@@ -424,6 +607,7 @@ mod testes {
     struct Roteiro {
         respostas: VecDeque<String>,
         ditos: Vec<String>,
+        secretas: Vec<String>,
     }
 
     impl Roteiro {
@@ -431,6 +615,7 @@ mod testes {
             Roteiro {
                 respostas: respostas.iter().map(|s| s.to_string()).collect(),
                 ditos: Vec::new(),
+                secretas: Vec::new(),
             }
         }
     }
@@ -442,15 +627,21 @@ mod testes {
         fn perguntar(&mut self, _pergunta: &str) -> Option<String> {
             self.respostas.pop_front()
         }
+        fn perguntar_secreto(&mut self, pergunta: &str) -> Option<String> {
+            self.secretas.push(pergunta.to_string());
+            self.respostas.pop_front()
+        }
     }
 
     /// Rede dublê: responde por trecho da URL, na ordem das chamadas.
+    type RespostaRede = Result<(u16, Option<serde_json::Value>), ()>;
+
     struct RedeFalsa {
-        respostas: std::cell::RefCell<VecDeque<Result<(u16, Option<serde_json::Value>), ()>>>,
+        respostas: std::cell::RefCell<VecDeque<RespostaRede>>,
     }
 
     impl RedeFalsa {
-        fn nova(respostas: Vec<Result<(u16, Option<serde_json::Value>), ()>>) -> Self {
+        fn nova(respostas: Vec<RespostaRede>) -> Self {
             RedeFalsa {
                 respostas: std::cell::RefCell::new(respostas.into()),
             }
@@ -562,6 +753,85 @@ mod testes {
         assert!(roteiro.ditos.iter().any(|d| d.contains("recusada pelo provedor")));
         // A chave nunca aparece nas mensagens.
         assert!(!roteiro.ditos.iter().any(|d| d.contains("nvapi-errada")));
+        // A chave é pedida pela pergunta secreta (sem eco no terminal).
+        assert_eq!(roteiro.secretas.len(), 2);
+    }
+
+    #[test]
+    fn sem_rede_oferece_salvar_a_chave_mesmo_assim() {
+        let pasta = tempfile::tempdir().unwrap();
+        let env = pasta.path().join(".env");
+        let rede = RedeFalsa::nova(vec![Err(())]);
+        let mut roteiro = Roteiro::novo(&["Ana", "3", "2", "sk-sem-rede", "s"]);
+        let valores = executar_wizard(&env, &mut roteiro, &rede, &|| "tok".into()).unwrap();
+        let mapa: BTreeMap<_, _> = valores.into_iter().collect();
+        assert_eq!(mapa["OPENAI_API_KEY"], "sk-sem-rede");
+        assert!(roteiro.ditos.iter().any(|d| d.contains("não deu pra testar")));
+        assert!(!roteiro.ditos.iter().any(|d| d.contains("recusada")));
+    }
+
+    #[test]
+    fn sem_rede_recusar_salvar_volta_pro_demo() {
+        let pasta = tempfile::tempdir().unwrap();
+        let env = pasta.path().join(".env");
+        let rede = RedeFalsa::nova(vec![Err(())]);
+        let mut roteiro = Roteiro::novo(&["Ana", "3", "2", "sk-sem-rede", "n", "1"]);
+        let valores = executar_wizard(&env, &mut roteiro, &rede, &|| "tok".into()).unwrap();
+        let mapa: BTreeMap<_, _> = valores.into_iter().collect();
+        assert_eq!(mapa["BRAIN_PROVIDER"], "echo");
+        assert!(!mapa.contains_key("OPENAI_API_KEY"));
+    }
+
+    #[test]
+    fn provedor_fora_do_ar_nao_e_chave_invalida() {
+        let pasta = tempfile::tempdir().unwrap();
+        let env = pasta.path().join(".env");
+        let rede = RedeFalsa::nova(vec![Ok((503, None))]);
+        let mut roteiro = Roteiro::novo(&["Ana", "3", "1", "nvapi-abc123", "sim"]);
+        let valores = executar_wizard(&env, &mut roteiro, &rede, &|| "tok".into()).unwrap();
+        let mapa: BTreeMap<_, _> = valores.into_iter().collect();
+        assert_eq!(mapa["NVIDIA_API_KEY"], "nvapi-abc123");
+        assert!(roteiro.ditos.iter().any(|d| d.contains("fora do ar")));
+    }
+
+    #[test]
+    fn interromper_no_meio_nao_grava_env() {
+        // EOF logo de cara e EOF depois do nome: nada é gravado.
+        for respostas in [&[][..], &["Ana"][..], &["Ana", "3", "1"][..]] {
+            let pasta = tempfile::tempdir().unwrap();
+            let env = pasta.path().join(".env");
+            let mut roteiro = Roteiro::novo(respostas);
+            assert!(executar_wizard(&env, &mut roteiro, &RedeFalsa::nova(vec![]), &|| "tok".into()).is_none());
+            assert!(!env.exists());
+        }
+        // Com um .env placeholder existente, ele fica como estava.
+        let pasta = tempfile::tempdir().unwrap();
+        let env = pasta.path().join(".env");
+        let original = "BRAIN_PROVIDER=nim\nNVIDIA_API_KEY=nvapi-TROQUE-PELA-SUA-CHAVE\n";
+        std::fs::write(&env, original).unwrap();
+        let mut roteiro = Roteiro::novo(&["Ana"]);
+        assert!(executar_wizard(&env, &mut roteiro, &RedeFalsa::nova(vec![]), &|| "tok".into()).is_none());
+        assert_eq!(std::fs::read_to_string(&env).unwrap(), original);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn env_nasce_so_pro_dono_e_sem_temporario() {
+        use std::os::unix::fs::PermissionsExt;
+        let pasta = tempfile::tempdir().unwrap();
+        let env = pasta.path().join(".env");
+        std::fs::write(&env, "MINHA_VAR=fica\n").unwrap();
+        std::fs::set_permissions(&env, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let mut roteiro = Roteiro::novo(&["Ana", "1"]);
+        executar_wizard(&env, &mut roteiro, &RedeFalsa::nova(vec![]), &|| "tok".into()).unwrap();
+        let modo = std::fs::metadata(&env).unwrap().permissions().mode() & 0o777;
+        assert_eq!(modo, 0o600);
+        let sobras: Vec<_> = std::fs::read_dir(pasta.path())
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .filter(|e| e.file_name().to_string_lossy().contains(".tmp-"))
+            .collect();
+        assert!(sobras.is_empty());
     }
 
     #[test]

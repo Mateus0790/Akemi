@@ -377,11 +377,10 @@ def _primeira_vez() -> None:
     }.get(settings.brain_provider)
     if chave is None or not is_placeholder(chave):
         return  # já configurada (ou provider local/offline)
-    candidatos = [
-        shutil.which("akemi-setup"),
-        str(Path("akemi-setup").resolve()) if Path("akemi-setup").exists() else None,
-        shutil.which("akemi"),
-    ]
+    # Ao lado do Akemi.exe vai o akemi-setup.exe (mesma pasta de trabalho);
+    # no código-fonte, o binário compilado ou o `akemi` único no PATH.
+    ao_lado = [str(Path(nome).resolve()) for nome in ("akemi-setup", "akemi-setup.exe") if Path(nome).exists()]
+    candidatos = [shutil.which("akemi-setup"), *ao_lado, shutil.which("akemi")]
     for binario in candidatos:
         if not binario:
             continue
