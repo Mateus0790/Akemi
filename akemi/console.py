@@ -361,7 +361,6 @@ def _primeira_vez() -> None:
     e chamamos o binário. Sem o binário compilado, mensagem clara em pt-BR
     — sem voltar a exigir edição manual do .env como único caminho.
     """
-    import os
     import shutil
     import subprocess
     from pathlib import Path

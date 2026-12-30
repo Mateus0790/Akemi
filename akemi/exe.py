@@ -48,7 +48,6 @@ def home_dir(env: dict[str, str] | None = None, executable: str | None = None) -
     return Path(executable or sys.executable).resolve().parent
 
 
-
 def prepare_home(home: Path) -> None:
     """Entra na pasta da Akemi (``.env`` e ``data/`` moram ao lado do .exe).
 

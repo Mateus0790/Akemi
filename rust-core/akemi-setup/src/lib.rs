@@ -66,10 +66,23 @@ pub fn eh_placeholder(valor: &str) -> bool {
         return true;
     }
     let baixo = texto.to_lowercase();
-    ["troque", "coloque", "your-", "your_", "your ", "sua-chave", "sua_chave", "sua chave",
-     "placeholder", "exemplo", "example", "xxxx", "..."]
-        .iter()
-        .any(|marcador| baixo.contains(marcador))
+    [
+        "troque",
+        "coloque",
+        "your-",
+        "your_",
+        "your ",
+        "sua-chave",
+        "sua_chave",
+        "sua chave",
+        "placeholder",
+        "exemplo",
+        "example",
+        "xxxx",
+        "...",
+    ]
+    .iter()
+    .any(|marcador| baixo.contains(marcador))
 }
 
 /// Lê KEY=VALUE de um `.env` simples (sem expandir variáveis).
@@ -108,7 +121,11 @@ pub fn precisa_configurar(caminho: &Path, ambiente: &dyn Fn(&str) -> Option<Stri
     };
     let provedor = {
         let bruto = pegar("BRAIN_PROVIDER");
-        if bruto.trim().is_empty() { "nim".to_string() } else { bruto.trim().to_lowercase() }
+        if bruto.trim().is_empty() {
+            "nim".to_string()
+        } else {
+            bruto.trim().to_lowercase()
+        }
     };
     match NUVENS.iter().find(|n| n.provedor == provedor) {
         None => false, // echo/ollama/llamacpp: nada a configurar
@@ -181,14 +198,12 @@ pub fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> (bool, Strin
     match rede.get_json(nuvem.url_teste, &cabecalhos, Duration::from_secs(10)) {
         Err(()) => (
             false,
-            "Não consegui falar com o provedor (sem internet?). Confira a conexão e tente de novo."
-                .into(),
+            "Não consegui falar com o provedor (sem internet?). Confira a conexão e tente de novo.".into(),
         ),
         Ok((200, _)) => (true, "Chave aceita.".into()),
         Ok((401 | 403, _)) => (
             false,
-            "Essa chave foi recusada pelo provedor. Confira se copiou inteira, sem espaços."
-                .into(),
+            "Essa chave foi recusada pelo provedor. Confira se copiou inteira, sem espaços.".into(),
         ),
         Ok((status, _)) => (
             false,
@@ -221,8 +236,7 @@ pub fn gravar_env(caminho: &Path, valores: &[(String, String)]) -> std::io::Resu
             }
         }
     }
-    let mut linhas: Vec<String> =
-        valores.iter().map(|(k, v)| format!("{k}={}", citar(v))).collect();
+    let mut linhas: Vec<String> = valores.iter().map(|(k, v)| format!("{k}={}", citar(v))).collect();
     linhas.extend(mantidas);
     let texto = linhas.join("\n");
     std::fs::write(caminho, format!("{}\n", texto.trim_end_matches('\n')))
@@ -241,7 +255,9 @@ pub struct Terminal {
 
 impl Terminal {
     pub fn novo() -> Self {
-        Terminal { entrada: std::io::stdin() }
+        Terminal {
+            entrada: std::io::stdin(),
+        }
     }
 }
 
@@ -270,7 +286,11 @@ pub fn executar_wizard(
 ) -> Option<Vec<(String, String)>> {
     conversa.dizer("Oi! Sou a Akemi. Primeira vez por aqui — vamos configurar em menos de um minuto.");
     let nome_bruto = conversa.perguntar("Como posso te chamar? ")?;
-    let nome = if nome_bruto.trim().is_empty() { "você".to_string() } else { nome_bruto.trim().to_string() };
+    let nome = if nome_bruto.trim().is_empty() {
+        "você".to_string()
+    } else {
+        nome_bruto.trim().to_string()
+    };
 
     let mut valores: Vec<(String, String)> = vec![("OWNER_NAME".into(), nome.clone())];
     'escolha: loop {
@@ -388,7 +408,11 @@ pub fn executar(args: &[String]) -> i32 {
         println!("A Akemi já está configurada ({}). Nada a fazer.", caminho.display());
         return 0;
     }
-    if talvez_configurar(&caminho) { 0 } else { 1 }
+    if talvez_configurar(&caminho) {
+        0
+    } else {
+        1
+    }
 }
 
 #[cfg(test)]
@@ -426,7 +450,9 @@ mod testes {
 
     impl RedeFalsa {
         fn nova(respostas: Vec<Result<(u16, Option<serde_json::Value>), ()>>) -> Self {
-            RedeFalsa { respostas: std::cell::RefCell::new(respostas.into()) }
+            RedeFalsa {
+                respostas: std::cell::RefCell::new(respostas.into()),
+            }
         }
     }
 
@@ -457,8 +483,7 @@ mod testes {
     fn precisa_configurar_com_chave_placeholder() {
         let pasta = tempfile::tempdir().unwrap();
         let env = pasta.path().join(".env");
-        std::fs::write(&env, "BRAIN_PROVIDER=nim\nNVIDIA_API_KEY=nvapi-TROQUE-PELA-SUA-CHAVE\n")
-            .unwrap();
+        std::fs::write(&env, "BRAIN_PROVIDER=nim\nNVIDIA_API_KEY=nvapi-TROQUE-PELA-SUA-CHAVE\n").unwrap();
         assert!(precisa_configurar(&env, &sem_ambiente));
     }
 
@@ -477,9 +502,7 @@ mod testes {
         let pasta = tempfile::tempdir().unwrap();
         let env = pasta.path().join(".env");
         let mut roteiro = Roteiro::novo(&["Ana", "1"]);
-        let valores =
-            executar_wizard(&env, &mut roteiro, &RedeFalsa::nova(vec![]), &|| "tok".into())
-                .unwrap();
+        let valores = executar_wizard(&env, &mut roteiro, &RedeFalsa::nova(vec![]), &|| "tok".into()).unwrap();
         let mapa: BTreeMap<_, _> = valores.into_iter().collect();
         assert_eq!(mapa["OWNER_NAME"], "Ana");
         assert_eq!(mapa["BRAIN_PROVIDER"], "echo");
