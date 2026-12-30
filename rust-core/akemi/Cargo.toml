@@ -15,6 +15,7 @@ akemi-atualizador = { path = "../akemi-atualizador" }
 akemi-contexto = { path = "../akemi-contexto" }
 akemi-ferramentas = { path = "../akemi-ferramentas" }
 akemi-painel = { path = "../akemi-painel" }
+akemi-setup = { path = "../akemi-setup" }
 akemi-registro = { path = "../akemi-registro" }
 akemi-sessao = { path = "../akemi-sessao" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

@@ -33,6 +33,11 @@ pub fn executar(args: &[String]) -> i32 {
         Ok(Pedido::Sessoes) => imprimir(comandos::sessoes()),
         Ok(Pedido::Auditoria) => imprimir(comandos::auditoria()),
         Ok(Pedido::Ferramentas) => imprimir(comandos::ferramentas()),
+        Ok(Pedido::Configurar { pasta }) => {
+            let args: Vec<String> =
+                pasta.map(|p| vec![p.to_string_lossy().into_owned()]).unwrap_or_default();
+            akemi_setup::executar(&args)
+        }
         Ok(Pedido::Atualizar { checar, repo }) => imprimir(comandos::atualizar(checar, &repo)),
         Err(err) => {
             eprintln!("{err}");

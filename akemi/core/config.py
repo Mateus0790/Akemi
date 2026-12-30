@@ -2,14 +2,29 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ProviderName = Literal["nim", "openai", "ollama", "llamacpp", "anthropic", "echo"]
+
+# Valores de exemplo do .env.example e afins: contam como "não configurado",
+# nunca como chave válida que só falha depois, no meio da conversa. A mesma
+# regra vive no wizard em Rust (rust-core/akemi-setup).
+_PLACEHOLDER_RE = re.compile(
+    r"(troque|coloque|your[-_ ]|sua[-_ ]chave|placeholder|exemplo|example|xxxx|\.\.\.)",
+    re.IGNORECASE,
+)
+
+
+def is_placeholder(value: str | None) -> bool:
+    """True se o valor está vazio ou ainda é o exemplo do .env.example."""
+    text = (value or "").strip().strip("\"'")
+    return not text or bool(_PLACEHOLDER_RE.search(text))
 
 
 class Settings(BaseSettings):
@@ -289,6 +304,21 @@ class Settings(BaseSettings):
     files_allowed_dirs: list[Path] = []  # sem nenhuma pasta liberada, a ação não existe
     files_allow_cloud: bool = False  # true = aceita mandar o conteúdo para um modelo na nuvem
     files_max_per_run: int = 12  # arquivos lidos por pedido, ao analisar uma pasta
+
+    @field_validator(
+        "nvidia_api_key",
+        "openai_api_key",
+        "anthropic_api_key",
+        "fish_api_key",
+        "elevenlabs_api_key",
+        "akemi_token",
+        mode="before",
+    )
+    @classmethod
+    def _placeholder_is_empty(cls, value: object) -> object:
+        # Valor de exemplo do .env.example conta como não configurado,
+        # não como chave válida que só falha no meio da conversa.
+        return "" if isinstance(value, str) and is_placeholder(value) else value
 
     @property
     def effective_deep_provider(self) -> ProviderName:
