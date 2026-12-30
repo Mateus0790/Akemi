@@ -136,6 +136,7 @@ pub fn precisa_configurar(caminho: &Path, ambiente: &dyn Fn(&str) -> Option<Stri
 /// Rede injetável: em produção é o ureq; nos testes, um dublê.
 pub trait Rede {
     /// GET JSON; devolve (status, corpo) ou Err em falha de conexão.
+    #[allow(clippy::result_unit_err)]
     fn get_json(
         &self,
         url: &str,
@@ -188,7 +189,7 @@ pub fn detectar_ollama(rede: &dyn Rede, base: &str) -> Vec<String> {
 }
 
 /// Teste real da chave (lista modelos). Erro sempre em pt-BR, sem a chave.
-pub fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> (bool, String) {
+pub(crate) fn testar_chave(rede: &dyn Rede, nuvem: &Nuvem, chave: &str) -> (bool, String) {
     let autorizacao = format!("Bearer {chave}");
     let cabecalhos: Vec<(&str, &str)> = if nuvem.provedor == "anthropic" {
         vec![("x-api-key", chave), ("anthropic-version", "2023-06-01")]
