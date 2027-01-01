@@ -12,6 +12,9 @@ on:
             ".github/workflows/celular-rust.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   testes:
     runs-on: ubuntu-latest

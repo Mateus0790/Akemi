@@ -147,7 +147,7 @@ fn esp32_nao_roda_acao_de_pc() {
     let anotar = registro.obter("anotar").unwrap();
     for origem in [Trust::Owner, Trust::System, Trust::Public] {
         let d = politica.avaliar(anotar, origem, "esp32");
-        assert!(d.e_negacao(), "{origem:?} no esp32 deveria negar: {d:?}");
+        assert!(d.e_negacao(), "{origem:?} no esp32 deveria negar");
     }
     let servo = registro.obter("servo").unwrap();
     assert!(matches!(

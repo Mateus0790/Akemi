@@ -9,6 +9,9 @@ on:
     paths: ["app/**", ".github/workflows/app.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   android:
     runs-on: ubuntu-latest

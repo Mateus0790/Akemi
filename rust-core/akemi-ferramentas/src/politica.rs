@@ -195,7 +195,7 @@ mod testes {
         for risco in [NivelRisco::Escrita, NivelRisco::Destrutiva, NivelRisco::Sistema] {
             let f = def("acao", risco, true, &[]);
             let d = politica.avaliar(&f, Trust::Public, "pc");
-            assert!(d.e_negacao(), "{risco:?} deveria negar: {d:?}");
+            assert!(d.e_negacao(), "{risco:?} deveria negar");
         }
     }
 
