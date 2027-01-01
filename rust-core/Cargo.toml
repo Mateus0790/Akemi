@@ -17,6 +17,7 @@ members = [
     "akemi-sessao",
     "akemi-contexto",
     "akemi-atualizador",
+    "akemi-setup",
     "akemi",
 ]
 

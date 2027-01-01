@@ -164,6 +164,7 @@ dependencies = [
  "akemi-painel",
  "akemi-registro",
  "akemi-sessao",
+ "akemi-setup",
  "chrono",
  "tempfile",
 ]
@@ -259,6 +260,18 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "uuid",
+]
+
+[[package]]
+name = "akemi-setup"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "tempfile",
+ "ureq",
+ "uuid",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

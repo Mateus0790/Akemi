@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import os
 import runpy
-import shutil
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -49,26 +48,15 @@ def home_dir(env: dict[str, str] | None = None, executable: str | None = None) -
     return Path(executable or sys.executable).resolve().parent
 
 
-def bundled(name: str) -> Path:
-    """Arquivo que foi junto dentro do .exe."""
-    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
-    return base / name
+def prepare_home(home: Path) -> None:
+    """Entra na pasta da Akemi (``.env`` e ``data/`` moram ao lado do .exe).
 
-
-def prepare_home(home: Path) -> str | None:
-    """Entra na pasta da Akemi e cria o ``.env`` na primeira vez."""
+    Quem cria o ``.env`` na primeira vez é o wizard em Rust
+    (``akemi configurar``), perguntando nome e caminho — ninguém precisa
+    abrir o Bloco de Notas.
+    """
     home.mkdir(parents=True, exist_ok=True)
     os.chdir(home)
-    env_file = home / ".env"
-    example = bundled(".env.example")
-    if env_file.exists() or not example.exists():
-        return None
-    shutil.copyfile(example, env_file)
-    return (
-        f"Primeira vez: criei {env_file}.\n"
-        "Abra esse arquivo no Bloco de Notas, coloque a sua chave (NVIDIA_API_KEY)\n"
-        "e abra a Akemi de novo. Para testar sem chave: Akemi.exe --echo\n"
-    )
 
 
 def resolve(argv: list[str]) -> tuple[Callable[[], object], list[str]]:
@@ -117,11 +105,7 @@ def _pause_if_double_clicked() -> None:
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv if argv is None else argv)
     if frozen():
-        first_run = prepare_home(home_dir())
-        if first_run and len(argv) == 1:
-            print(first_run)
-            _pause_if_double_clicked()
-            return
+        prepare_home(home_dir())
     if sys.platform == "win32":
         for stream in (sys.stdout, sys.stderr):
             try:

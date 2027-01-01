@@ -353,6 +353,50 @@ async def teams_login(settings: Settings) -> int:
     return 0
 
 
+def _primeira_vez() -> None:
+    """Sem configuração e com terminal: chama o wizard em Rust.
+
+    O wizard é código novo em Rust (``akemi configurar`` /
+    ``rust-core/akemi-setup``); aqui só detectamos a falta de configuração
+    e chamamos o binário. Sem o binário compilado, mensagem clara em pt-BR
+    — sem voltar a exigir edição manual do .env como único caminho.
+    """
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    from akemi.core.config import Settings, is_placeholder
+
+    if not (sys.stdin and sys.stdin.isatty()):
+        return  # serviço/Docker: quem configura é quem instala
+    settings = Settings()
+    chave = {
+        "nim": settings.nvidia_api_key,
+        "openai": settings.openai_api_key,
+        "anthropic": settings.anthropic_api_key,
+    }.get(settings.brain_provider)
+    if chave is None or not is_placeholder(chave):
+        return  # já configurada (ou provider local/offline)
+    # Ao lado do Akemi.exe vai o akemi-setup.exe (mesma pasta de trabalho);
+    # no código-fonte, o binário compilado ou o `akemi` único no PATH.
+    ao_lado = [str(Path(nome).resolve()) for nome in ("akemi-setup", "akemi-setup.exe") if Path(nome).exists()]
+    candidatos = [shutil.which("akemi-setup"), *ao_lado, shutil.which("akemi")]
+    for binario in candidatos:
+        if not binario:
+            continue
+        comando = [binario] if Path(binario).name.startswith("akemi-setup") else [binario, "configurar"]
+        if subprocess.run(comando, check=False).returncode == 0:
+            return
+    print(
+        "Primeira vez por aqui e ainda falta configurar o cérebro.\n"
+        "Rode o wizard em Rust:  akemi configurar\n"
+        "(no código-fonte: cargo run --manifest-path rust-core/Cargo.toml -p akemi-setup)\n"
+        "Ele pergunta nome e caminho e grava o .env sozinho. "
+        "Pra só conhecer sem chave: python -m akemi.console --echo"
+    )
+    raise SystemExit(0)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Converse com a Akemi pelo terminal")
     parser.add_argument("--echo", action="store_true", help="usa o provider offline de teste")
@@ -427,6 +471,8 @@ def main() -> None:
             sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
         except Exception:
             pass
+    if not args.echo:
+        _primeira_vez()
     try:
         asyncio.run(run(args.echo, args.voz, args.mic, args.tela, args.celular))
     except KeyboardInterrupt:

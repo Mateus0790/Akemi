@@ -20,17 +20,17 @@ def test_akemi_home_wins(tmp_path: Path) -> None:
     assert exe.home_dir(env={"AKEMI_HOME": str(tmp_path)}, executable="x") == tmp_path
 
 
-def test_first_run_creates_env_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_prepare_home_only_enters_the_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)  # prepare_home faz chdir; o monkeypatch desfaz
     home = tmp_path / "casa"
-    msg = exe.prepare_home(home)
-    assert msg and ".env" in msg
+    exe.prepare_home(home)
     assert Path.cwd() == home.resolve()
+    # Quem cria o .env na primeira vez é o wizard, não uma cópia do exemplo.
+    assert not (home / ".env").exists()
     env = home / ".env"
-    assert "BRAIN_PROVIDER" in env.read_text(encoding="utf-8")
     env.write_text("BRAIN_PROVIDER=echo\n", encoding="utf-8")
-    assert exe.prepare_home(home) is None  # não sobrescreve o seu .env
-    assert env.read_text(encoding="utf-8") == "BRAIN_PROVIDER=echo\n"
+    exe.prepare_home(home)
+    assert env.read_text(encoding="utf-8") == "BRAIN_PROVIDER=echo\n"  # não sobrescreve
 
 
 def test_default_is_the_console() -> None:

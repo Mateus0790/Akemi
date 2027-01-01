@@ -13,6 +13,7 @@ pub enum Pedido {
     Sessoes,
     Auditoria,
     Ferramentas,
+    Configurar { pasta: Option<PathBuf> },
     Atualizar { checar: bool, repo: String },
     Ajuda,
 }
@@ -63,6 +64,13 @@ pub fn parse_args(args: &[String]) -> Result<Pedido, String> {
                 return Err("uso: akemi ferramentas".into());
             }
             Ok(Pedido::Ferramentas)
+        }
+        "configurar" => {
+            let pasta = args.get(1).map(PathBuf::from);
+            if args.len() > 1 + usize::from(pasta.is_some()) {
+                return Err("uso: akemi configurar [pasta-da-akemi]".into());
+            }
+            Ok(Pedido::Configurar { pasta })
         }
         "atualizar" => parse_atualizar(&args[1..]),
         outro => Err(format!("comando desconhecido: {outro}\n\n{}", texto_ajuda())),
@@ -127,6 +135,7 @@ Uso:
   akemi sessoes             lista sessões e eventos recentes
   akemi auditoria           lista o log recente e a fila de confirmações
   akemi ferramentas         lista skills/ferramentas carregadas
+  akemi configurar [pasta]  wizard de primeira vez (sem editar .env na mão)
   akemi atualizar [--checar] [--repo dono/nome]
   akemi ajuda               mostra esta ajuda
 "
