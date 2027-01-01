@@ -16,6 +16,9 @@ on:
       - ".github/workflows/registro.yml"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   registro:
     strategy:

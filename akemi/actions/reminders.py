@@ -226,8 +226,8 @@ PAST = re.compile(r"(?<![a-z])(?:ontem|anteontem|semana\s+passada|mes\s+passado|
 # "me lembra o que eu falei", "me lembra quem é": é pergunta, não lembrete.
 MEMORY_QUESTION = re.compile(r"\s*(?:o\s+que|do\s+que|qual|quais|quem|como|onde|quando|se\s)")
 POLITE = re.compile(r"(?<![a-z])(?:por\s+favor|pfv|pf|pls|akemi)(?![a-z])")
-_LEAD = re.compile(r"^(?:[\s,:;.!?-]+|(?:de|do|da|que|pra|para|pro|sobre)(?![a-z]))+")
-_TAIL = re.compile(r"(?:[\s,;:.!?-]+|(?<![a-z])(?:ta|ok|beleza|blz|viu)(?![a-z]))+$")
+_LEAD = re.compile(r"^(?:[\s,:;.!?-]|(?:de|do|da|que|pra|para|pro|sobre)(?![a-z]))+")
+_TAIL = re.compile(r"(?:[\s,;:.!?-]|(?<![a-z])(?:ta|ok|beleza|blz|viu)(?![a-z]))+$")
 SNOOZE = re.compile(
     r"(?<![a-z])(?:adia|adiar|adie|soneca|mais\s+meia|mais\s+" + NUM + r"|me\s+lembra\s+de\s+novo"
     r"|lembra\s+de\s+novo|depois\s+(?:me\s+)?lembra|daqui\s+a\s+pouco)(?![a-z])"

@@ -12,6 +12,9 @@ on:
             "akemi/brain/*.yaml", ".github/workflows/painel.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   painel:
     strategy:

@@ -369,6 +369,17 @@ LETTER_NAMES = {
     "ze": "z",
 }
 MAX_MISSES = 6
+# Prefixos aceitos antes do chute ("e a palavra banana", "chuto banana").
+# Removidos em laco, sem regex repetida (evita backtracking exponencial).
+GUESS_PREFIXES = (
+    "acho que e",
+    "sera que e",
+    "e a palavra",
+    "a palavra e",
+    "chuto",
+    "eh",
+    "e",
+)
 
 
 def guess_in(text: str) -> tuple[str, str] | None:
@@ -382,8 +393,17 @@ def guess_in(text: str) -> tuple[str, str] | None:
         return "letra", t
     if t in LETTER_NAMES and len(t) > 1:
         return "letra", LETTER_NAMES[t]
-    if m := re.fullmatch(r"(?:(?:e|eh|a palavra e|acho que e|chuto|sera que e|e a palavra)\s+)*([a-z]{2,})", t):
-        return "palavra", m.group(1)
+    word = t
+    changed = True
+    while changed:
+        changed = False
+        for prefix in GUESS_PREFIXES:
+            if word.startswith(prefix + " "):
+                word = word[len(prefix) + 1 :].lstrip()
+                changed = True
+                break
+    if re.fullmatch(r"[a-z]{2,}", word):
+        return "palavra", word
     return None
 
 
