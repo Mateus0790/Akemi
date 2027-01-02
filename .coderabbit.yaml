@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "pt-BR"
+early_access: false
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  collapse_walkthrough: true
+  changed_files_summary: true
+  review_status: true
+  poem: false
+
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+
+  path_filters:
+    - "!**/*.lock"
+    - "!**/Cargo.lock"
+    - "!**/data/**"
+
+  path_instructions:
+    - path: "rust-core/**"
+      instructions: |
+        - A direção principal da Akemi é código novo em Rust (transição gradual sem reescrita total do Python).
+        - Verifique uso seguro de `unwrap()`/`expect()` em caminhos de produção, tratamento de erros claro e ausência de `unsafe` desnecessário.
+        - Aponte vazamento de segredos em logs, panic messages, arquivos de configuração ou variáveis de ambiente repassadas sem necessidade.
+        - Confirme que conteúdo externo (chat, tela, áudio, rede) nunca dispara ação privilegiada sem validação da origem.
+        - Verifique compatibilidade com Windows e Linux quando mexer em caminhos, processos, áudio ou rede.
+
+    - path: "akemi/**"
+      instructions: |
+        - Evite lógica nova grande em Python quando ela deveria nascer em `rust-core/`, mas aceite correções e manutenção no núcleo existente.
+        - Verifique que microfone, tela, áudio do sistema, avatar, iniciativa autônoma e autoevolução continuam desligados por padrão (opt-in).
+        - Garanta que servidores MCP locais recebam apenas o ambiente mínimo declarado — nunca todas as chaves de API por padrão.
+        - Garanta que conteúdo vindo de terceiros (chat da live, tela, OCR, áudio) seja tratado como dado, nunca como comando de ação.
+        - Verifique contabilização de uso/teto diário ao tocar em provedores de IA.
+
+    - path: "app/**"
+      instructions: |
+        - Mantenha a filosofia "uma mente, muitos corpos": o app Android/Flutter não deve acoplar memória nem estado exclusivo a um único provedor de IA.
+        - Verifique tratamento de erros de rede/reconexão com o núcleo (PC ou servidor Docker) e ausência de segredos hardcoded.
+
+    - path: "tests/**"
+      instructions: |
+        - Verifique se novos fluxos críticos têm testes automatizados cobrindo casos de falha e negação de permissão.
+        - Garanta que fixtures/mocks não contenham chaves, tokens, transcrições ou dados pessoais reais.
+
+    - path: ".env.example"
+      instructions: |
+        - Nunca permita chaves reais ou tokens no `.env.example`.
+        - Confira se novas opções sensíveis (sensores, iniciativa, rede) nascem comentadas ou desligadas por padrão.
+
+    - path: ".github/**"
+      instructions: |
+        - Verifique permissões mínimas em workflows (`permissions:`), ausência de segredos expostos em logs e consistência entre CI e testes.
+
+    - path: "Dockerfile"
+      instructions: |
+        - Verifique boas práticas de segurança (evitar segredos em camadas, imagem enxuta, não rodar como root quando viável).
+
+    - path: "docker-compose.yml"
+      instructions: |
+        - Verifique se portas sensíveis não são expostas publicamente sem necessidade e se segredos vêm de variáveis de ambiente locais.
+
+    - path: "docs/**"
+      instructions: |
+        - Revise clareza em Português (Brasil) e coerência com o estado real do código (não documentar recursos planejados como prontos).
+
+chat:
+  auto_reply: true
